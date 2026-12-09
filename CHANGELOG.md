@@ -6,6 +6,11 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 ## [Unreleased]
 
 ### Added
+- RE-112: scheduled maintenance reminders. A **Maintenance** card on the Dashboard, only when the vehicle of
+  today has something due soon, due now or overdue (tap for the list). After the Pull-out odometer (typed or from
+  the inspection) a reminder with what the vehicle needs, if the answer arrives within two seconds. Push
+  notifications at the three levels. Read only, never blocks: it asks the driver to let the office know.
+  Uses `GET api/maintenance/me`; against a server without it, nothing shows.
 
 - iOS push notifications through the same Firebase project as Android. Pushes also show while the
   app is open, and tapping one opens Notifications, with the app running or closed, as on Android.

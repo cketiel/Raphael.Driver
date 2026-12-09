@@ -94,9 +94,10 @@ namespace Raphael.Driver.ViewModels
         /// </summary>
         public ObservableCollection<EventAction> Actions { get; } = new();
 
-        public PullOutDetailPageViewModel(IScheduleService scheduleService, IGpsService gpsService, IMapService mapService, IInspectionService inspections, IOdometerCheck odometerCheck)
+        public PullOutDetailPageViewModel(IScheduleService scheduleService, IGpsService gpsService, IMapService mapService, IInspectionService inspections, IOdometerCheck odometerCheck, IMaintenanceService maintenance)
         {
             _odometerCheck = odometerCheck;
+            _maintenance = maintenance;
             _scheduleService = scheduleService;
             _inspections = inspections;
             _gpsService = gpsService;
@@ -144,6 +145,9 @@ namespace Raphael.Driver.ViewModels
                 if (Event != null) Event.Odometer = reading;
                 IsInspected = true;
                 _ = RefreshStates();
+                // RE-112: the inspection carried the Pull-out's odometer; same reminder as typing it.
+                if (Event?.Name == "Pull-out")
+                    MainThread.BeginInvokeOnMainThread(async () => await WarnMaintenanceAsync(_maintenance.GetMineAsync(reading)));
             }
 
             if (query.TryGetValue("SignatureSaved", out var saved) && (bool)saved)
@@ -390,6 +394,28 @@ namespace Raphael.Driver.ViewModels
         }
 
         private readonly IOdometerCheck _odometerCheck;
+        private readonly IMaintenanceService _maintenance;
+
+        /// <summary>
+        /// RE-112: what the vehicle needs, with the reading just typed. Shown only if the answer is already here or
+        /// arrives within two seconds; never blocks the Pull-out, and no signal means no message.
+        /// </summary>
+        private static async Task WarnMaintenanceAsync(Task<DTOs.MyVehicleMaintenanceDto?>? pending)
+        {
+            if (pending is null) return;
+            try
+            {
+                if (await Task.WhenAny(pending, Task.Delay(2000)) != pending) return;
+                var answer = await pending;
+                if (answer is null || answer.Items.Count == 0) return;
+                var title = answer.Items.Any(i => i.Status == "OVERDUE") ? "Maintenance overdue"
+                    : answer.Items.Any(i => i.Status == "DUE") ? "Maintenance due" : "Maintenance coming up";
+                await Shell.Current.DisplayAlert($"{title} — {answer.VehicleName}",
+                    MaintenanceService.Describe(answer) + Environment.NewLine + Environment.NewLine
+                    + "Let the office know. You can start the run: this is only a reminder.", "OK");
+            }
+            catch (Exception) { }
+        }
 
         private async Task EnterOdometer()
         {
@@ -422,8 +448,11 @@ namespace Raphael.Driver.ViewModels
                     {
                         //IsOdometerEntered = true;
                         _odometerCheck.RememberPullOut(Event, odometerValue);
+                        // RE-112: asked while the driver reads "Success", so it never adds a wait. Only informs.
+                        var maintenance = Event.Name == "Pull-out" ? _maintenance.GetMineAsync(odometerValue) : null;
                         await RefreshStates();
                         await Shell.Current.DisplayAlert("Success", "Odometer reading has been saved.", "OK");
+                        await WarnMaintenanceAsync(maintenance);
                     }
                     else
                     {

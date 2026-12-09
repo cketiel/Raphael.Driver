@@ -108,6 +108,13 @@ namespace Raphael.Driver
                 client.Timeout = TimeSpan.FromMinutes(2);
             }).AddHttpMessageHandler<AuthHeaderHandler>()
             .AddHttpMessageHandler<ClientVersionHandler>();
+            // RE-112: what the vehicle of today needs. Short timeout: it never holds the driver.
+            builder.Services.AddHttpClient<IMaintenanceService, MaintenanceService>(client =>
+            {
+                client.BaseAddress = new Uri(ApiEnvironment.BaseUrl);
+                client.Timeout = TimeSpan.FromSeconds(15);
+            }).AddHttpMessageHandler<AuthHeaderHandler>()
+            .AddHttpMessageHandler<ClientVersionHandler>();
             // Settings › Account: the driver's own password.
             builder.Services.AddHttpClient<IAccountService, AccountService>(client =>
             {

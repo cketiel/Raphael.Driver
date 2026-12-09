@@ -111,6 +111,8 @@
                     <!-- RE-065: only when a document expires within a week, expired or was rejected. -->
                     <controls:ComplianceNoticeBanner />
                     <controls:DocumentsStatusCard Banner="True" IsVisible="False" />
+                    <!-- RE-112: only when the vehicle of today has maintenance due soon, due or overdue. -->
+                    <controls:VehicleMaintenanceCard />
 
                     <!-- ============================================================== -->
                     <!-- Run Info                                                         -->
