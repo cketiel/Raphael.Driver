@@ -219,15 +219,25 @@
 
         <!-- The tabs: the same style as the schedule's, everywhere in the app. -->
         <controls:SegmentedTabs Margin="0,14,0,0"
-                                Items="account|&#xf2bd;|Account;appearance|&#xf53f;|Appearance;navigation|&#xf14e;|Navigation"
+                                Items="work|&#xf0b1;|Work;account|&#xf2bd;|Account;appearance|&#xf53f;|Display;navigation|&#xf14e;|Maps"
                                 Selected="{Binding Tab, Mode=TwoWay}" />
 
-        <!-- ACCOUNT ======================================================================= -->
-        <VerticalStackLayout IsVisible="{Binding IsAccount}">
+        <!-- WORK (RE-115): the driver's fixed data; the warnings stay on the Dashboard. ==== -->
+        <VerticalStackLayout IsVisible="{Binding IsWork}">
+
+            <!-- RE-115: the rate in force and today's pay; a tap opens MY PAY. -->
+            <Label Text="MY PAY" Style="{StaticResource SectionTitleStyle}" />
+            <controls:EarningsCard />
 
             <!-- RE-065: the way into MY DOCUMENTS. -->
             <Label Text="DOCUMENTS" Style="{StaticResource SectionTitleStyle}" />
             <controls:DocumentsStatusCard />
+            <!-- RE-115: today's van, its maintenance plan and history. -->
+            <Label Text="MY VEHICLE" Style="{StaticResource SectionTitleStyle}" />
+            <controls:MyVehicleCard />
+        </VerticalStackLayout>
+        <!-- ACCOUNT: sign-in and version. -->
+        <VerticalStackLayout IsVisible="{Binding IsAccount}">
 
             <Label Text="SIGN-IN AND SECURITY" Style="{StaticResource SectionTitleStyle}" />
             <Border Style="{StaticResource Card}" Padding="0">

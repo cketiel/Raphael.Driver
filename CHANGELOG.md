@@ -6,6 +6,22 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 ## [Unreleased]
 
 ### Added
+- RE-115: **My pay**. Settings › Work shows the pay rate in force (per hour or per mile, since when) and
+  today's amount; a tap opens MY PAY: Today (default), Yesterday, This week or any dates, one card per day
+  with the amount and only the figures it is made of (paid time and its breakdown, or miles with patients).
+  Today, while the route is open, is **provisional** (worked out on request, up to now); a day that can't be
+  worked out yet says why. No limit on dates; past 31 days the driver is warned it can take minutes.
+  Uses `GET api/drivers/me/earnings`; against a server without it, the card says "Tap to see it" and the page
+  shows a load error.
+- RE-115: Settings has four tabs: **Work** (My pay, Documents, My vehicle), **Account** (sign-in, version),
+  **Display** and **Maps**. Warnings stay on the Dashboard; fixed data lives in Work.
+- RE-115: **My vehicle**. Today's van with where each item of its maintenance plan stands (a bar of the interval
+  driven, miles left, next service, last done) and its service history as a timeline (last 12 months, "Show older"
+  for the rest). Read only. The Dashboard's maintenance warning now opens it.
+- RE-115: MY PAY layout. A period total comes with one line per rate (hourly $X, per mile $Y) that add up to it
+  exactly; each day shows a date block, its rate as a chip and its amount; opening a day shows the paid time as a
+  bar with its parts, or the miles with patients, and the calculation. Day cards are painted in batches and their
+  detail is built only when opened, so a long period never freezes the phone.
 - RE-112: scheduled maintenance reminders. A **Maintenance** card on the Dashboard, only when the vehicle of
   today has something due soon, due now or overdue (tap for the list). After the Pull-out odometer (typed or from
   the inspection) a reminder with what the vehicle needs, if the answer arrives within two seconds. Push
@@ -24,6 +40,10 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 - iOS adopts the UIKit scene life cycle required by Xcode 27; minimum iOS raised to 15.0 (RE-079).
 
 ### Fixed
+- RE-115: the Dashboard maintenance warning stayed hidden for the whole session when its first request failed;
+  it is asked again until an answer arrives.
+- RE-115: signing out now clears the pay, documents and vehicle kept in memory, so the next driver on a shared
+  phone never sees the previous one's.
 
 - iOS `Info.plist` declared `LSApplicationQueriesSchemes` twice, so the Samsara scheme was lost (RE-079).
 - iOS builds reported version 1.1.0 instead of the app's version (RE-079).

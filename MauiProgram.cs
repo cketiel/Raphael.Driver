@@ -1,4 +1,4 @@
- using CommunityToolkit.Maui;
+﻿ using CommunityToolkit.Maui;
 using Raphael.Driver.Models;
 using Raphael.Driver.Configuration;
 using Raphael.Driver.Services;
@@ -121,6 +121,17 @@ namespace Raphael.Driver
                 client.BaseAddress = new Uri(ApiEnvironment.BaseUrl);
             }).AddHttpMessageHandler<AuthHeaderHandler>()
             .AddHttpMessageHandler<ClientVersionHandler>();
+            // RE-115: the driver's own pay. Long timeout: a period of months may take minutes (no limit, by decision).
+            builder.Services.AddHttpClient<IEarningsService, EarningsService>(client =>
+            {
+                client.BaseAddress = new Uri(ApiEnvironment.BaseUrl);
+                client.Timeout = TimeSpan.FromMinutes(10);
+            }).AddHttpMessageHandler<AuthHeaderHandler>()
+            .AddHttpMessageHandler<ClientVersionHandler>();
+            builder.Services.AddTransient<EarningsViewModel>();
+            builder.Services.AddTransient<EarningsPage>();
+            builder.Services.AddTransient<MyVehicleViewModel>(); // RE-115
+            builder.Services.AddTransient<MyVehiclePage>();
             builder.Services.AddTransient<DocumentsViewModel>();
             builder.Services.AddTransient<DocumentsPage>();
             builder.Services.AddTransient<DocumentUploadViewModel>();

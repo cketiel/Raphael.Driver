@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:viewmodels="clr-namespace:Raphael.Driver.ViewModels"
+             xmlns:controls="clr-namespace:Raphael.Driver.Controls"
+             xmlns:converters="clr-namespace:Raphael.Driver.Converters"
+             x:Class="Raphael.Driver.Views.MyVehiclePage"
+             Shell.PresentationMode="NotAnimated"
+             x:DataType="viewmodels:MyVehicleViewModel"
+             BackgroundColor="{DynamicResource PageBackgroundColor}">
+
+    <Shell.TitleView>
+        <controls:PageTitleBar Title="MY VEHICLE" Icon="&#xf5e4;" ShowBell="False" />
+    </Shell.TitleView>
+
+    <!--
+        RE-115. Today's van: where each item of its maintenance plan stands (Plan) and its visits to the shop
+        (History, the last 12 months; "Show older" brings the rest). Read only. No office notes and no names.
+    -->
+    <ContentPage.Resources>
+        <converters:InvertedBoolConverter x:Key="InvertedBoolConverter" />
+        <converters:IsNotNullConverter x:Key="IsNotNullConverter" />
+        <converters:ResourceBrushConverter x:Key="Res" />
+        <Style TargetType="Border" x:Key="Card">
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardBackgroundColor}" />
+            <Setter Property="Stroke" Value="{DynamicResource SeparatorColor}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+        </Style>
+        <Style TargetType="Label" x:Key="Caption">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{DynamicResource SecondaryTextColor}" />
+        </Style>
+    </ContentPage.Resources>
+
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshCommand}">
+    <ScrollView>
+    <VerticalStackLayout Padding="16,14,16,28">
+
+        <!-- The van -->
+        <Border Padding="18,16" StrokeThickness="1" StrokeShape="RoundRectangle 20"
+                BackgroundColor="{DynamicResource TintColor}" Stroke="{DynamicResource SeparatorColor}" IsVisible="{Binding HasVehicle}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto">
+                <Border WidthRequest="54" HeightRequest="54" StrokeThickness="0" StrokeShape="RoundRectangle 16"
+                        BackgroundColor="{DynamicResource CardBackgroundColor}" VerticalOptions="Center">
+                    <Label Text="&#xf5e4;" FontFamily="FontAwesomeSolid" FontSize="22" TextColor="{DynamicResource AccentColor}"
+                           HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="{Binding VehicleName}" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource InkColor}" />
+                    <Label FontSize="13.5" TextColor="{DynamicResource SecondaryTextColor}">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="{Binding OdometerText}" FontAttributes="Bold" TextColor="{DynamicResource InkColor}" />
+                                <Span Text="  ·  " />
+                                <Span Text="{Binding ReadingText}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                </VerticalStackLayout>
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,14,0,0">
+                    <Border Padding="10,4" StrokeThickness="0" StrokeShape="RoundRectangle 10" VerticalOptions="Center"
+                            BackgroundColor="{Binding Look.SoftKey, Converter={StaticResource Res}}" IsVisible="{Binding HasPlan}">
+                        <Label Text="{Binding Look.Text}" FontSize="12" FontAttributes="Bold" CharacterSpacing="0.6"
+                               TextColor="{Binding Look.ColorKey, Converter={StaticResource Res}}" />
+                    </Border>
+                    <Label Grid.Column="1" Text="{Binding Summary}" FontSize="13.5" VerticalOptions="Center" TextColor="{DynamicResource InkColor}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Label Text="No vehicle is assigned to you today. Your vehicle's maintenance shows here when you have a line."
+               IsVisible="{Binding NoVehicle}" Style="{StaticResource Caption}" FontSize="14" Margin="4,8,0,0" />
+        <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource IsNotNullConverter}}"
+               TextColor="{DynamicResource DangerColor}" FontSize="14" Margin="4,12,0,0" />
+
+        <controls:SegmentedTabs Margin="0,14,0,0" IsVisible="{Binding HasVehicle}"
+                                Items="plan|&#xf0ae;|Plan;history|&#xf1da;|History"
+                                Selected="{Binding Tab, Mode=TwoWay}" />
+
+        <!-- PLAN: one card per item, the most urgent first -->
+        <VerticalStackLayout IsVisible="{Binding IsPlan}" Margin="0,14,0,0" Spacing="10">
+            <VerticalStackLayout.Triggers>
+                <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding HasVehicle}" Value="False">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </VerticalStackLayout.Triggers>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Plan}" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="viewmodels:MaintenancePlanItem">
+                        <Border Style="{StaticResource Card}" Padding="16,14">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="1">
+                                        <Label Text="{Binding Title}" FontSize="16" FontAttributes="Bold" TextColor="{DynamicResource InkColor}" />
+                                        <Label Text="{Binding Interval}" Style="{StaticResource Caption}" FontSize="12.5" />
+                                    </VerticalStackLayout>
+                                    <Border Grid.Column="1" Padding="9,3" StrokeThickness="0" StrokeShape="RoundRectangle 9" VerticalOptions="Start"
+                                            BackgroundColor="{Binding Look.SoftKey, Converter={StaticResource Res}}">
+                                        <Label Text="{Binding Look.Text}" FontSize="11.5" FontAttributes="Bold"
+                                               TextColor="{Binding Look.ColorKey, Converter={StaticResource Res}}" />
+                                    </Border>
+                                </Grid>
+                                <controls:SegmentBar Parts="{Binding Bar}" IsVisible="{Binding HasBar}" HeightRequest="8" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <Label Text="{Binding Headline}" FontSize="14" FontAttributes="Bold"
+                                           TextColor="{Binding Look.ColorKey, Converter={StaticResource Res}}" />
+                                    <Label Grid.Column="1" Text="{Binding Next}" IsVisible="{Binding HasNext}" Style="{StaticResource Caption}" />
+                                </Grid>
+                                <Label Text="{Binding Last}" IsVisible="{Binding HasLast}" Style="{StaticResource Caption}" FontSize="12.5" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Label Text="Something due? Let the office know. You can keep driving: this is only a reminder."
+                   IsVisible="{Binding HasPlan}" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" Margin="12,6,12,0" />
+        </VerticalStackLayout>
+
+        <!-- HISTORY: a timeline of visits to the shop, newest first -->
+        <VerticalStackLayout IsVisible="{Binding IsHistory}" Margin="0,14,0,0">
+            <Label Text="{Binding HistoryNote}" Style="{StaticResource Caption}" FontAttributes="Bold" Margin="4,0,0,10" />
+            <Label Text="No service recorded in this period." IsVisible="{Binding NoVisits}" Style="{StaticResource Caption}" FontSize="14" Margin="4,0,0,10" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Visits}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="viewmodels:MaintenanceVisitItem">
+                        <Grid ColumnDefinitions="64,24,*" ColumnSpacing="0">
+                            <!-- Date -->
+                            <VerticalStackLayout Spacing="0" Padding="0,10,0,0">
+                                <Label Text="{Binding Month}" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.8" HorizontalOptions="Center" TextColor="{DynamicResource AccentColor}" />
+                                <Label Text="{Binding Day}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" TextColor="{DynamicResource InkColor}" />
+                                <Label Text="{Binding Year}" FontSize="11" HorizontalOptions="Center" TextColor="{DynamicResource SecondaryTextColor}" />
+                            </VerticalStackLayout>
+                            <!-- Timeline: a dot and the line down to the next visit -->
+                            <Grid Grid.Column="1">
+                                <BoxView WidthRequest="2" Color="{DynamicResource SeparatorColor}" HorizontalOptions="Center" Margin="0,30,0,0" IsVisible="{Binding HasLine}" />
+                                <Ellipse WidthRequest="12" HeightRequest="12" VerticalOptions="Start" HorizontalOptions="Center" Margin="0,20,0,0"
+                                         Fill="{Binding DotColorKey, Converter={StaticResource Res}}" />
+                            </Grid>
+                            <!-- The visit -->
+                            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14,12" Margin="6,0,0,12">
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Title}" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource InkColor}" />
+                                        <Label Grid.Column="1" Text="{Binding Odometer}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource SecondaryTextColor}" />
+                                    </Grid>
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="3">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="viewmodels:MaintenanceVisitLine">
+                                                <Label FontSize="13.5" TextColor="{DynamicResource InkColor}">
+                                                    <Label.FormattedText>
+                                                        <FormattedString>
+                                                            <Span Text="{Binding Glyph}" FontFamily="FontAwesomeSolid" FontSize="11"
+                                                                  TextColor="{Binding ColorKey, Converter={StaticResource Res}}" />
+                                                            <Span Text="  " />
+                                                            <Span Text="{Binding Text}" />
+                                                        </FormattedString>
+                                                    </Label.FormattedText>
+                                                </Label>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                    <Label Text="Recorded by the office as the plan's starting point." IsVisible="{Binding IsBaseline}" Style="{StaticResource Caption}" FontSize="12" />
+                                    <Label Text="Date or odometer estimated by the office." IsVisible="{Binding IsEstimated}" Style="{StaticResource Caption}" FontSize="12" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button Text="Show older" Command="{Binding ShowOlderCommand}" IsVisible="{Binding HasOlder}"
+                    BackgroundColor="{DynamicResource TintColor}" TextColor="{DynamicResource AccentColor}" FontAttributes="Bold" CornerRadius="12" Margin="0,4,0,0" />
+        </VerticalStackLayout>
+
+        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" Margin="0,24,0,0" Color="{DynamicResource AccentColor}" />
+        <Label Text="Pull down to update." Style="{StaticResource Caption}" HorizontalOptions="Center" Margin="0,18,0,0" />
+    </VerticalStackLayout>
+    </ScrollView>
+    </RefreshView>
+</ContentPage>

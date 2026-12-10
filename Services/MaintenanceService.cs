@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Raphael.Driver.DTOs;
@@ -13,6 +13,12 @@ namespace Raphael.Driver.Services
     {
         /// <param name="odometer">The reading just typed at the Pull-out, which may still be in the outbox.</param>
         Task<MyVehicleMaintenanceDto?> GetMineAsync(long? odometer = null);
+
+        /// <summary>
+        /// RE-115, MY VEHICLE: today's vehicle, its plan and its visits (the last 12 months, or all of them).
+        /// Null on any failure.
+        /// </summary>
+        Task<MyVehicleDetailDto?> GetMyVehicleAsync(bool all, CancellationToken ct = default);
 
         /// <summary>The newest answer of this session, so the Dashboard shows it at once on return.</summary>
         MyVehicleMaintenanceDto? Last { get; }
@@ -32,12 +38,34 @@ namespace Raphael.Driver.Services
 
         public MaintenanceService(HttpClient http) => _http = http;
 
+        /// <summary>Sign-out: phones change hands between shifts; the next driver never sees this one's van.</summary>
+        public static void Forget()
+        {
+            _last = null;
+            AnyChanged?.Invoke(null, EventArgs.Empty);
+        }
+
         public MyVehicleMaintenanceDto? Last => _last;
 
         public event EventHandler? Changed
         {
             add => AnyChanged += value;
             remove => AnyChanged -= value;
+        }
+
+        public async Task<MyVehicleDetailDto?> GetMyVehicleAsync(bool all, CancellationToken ct = default)
+        {
+            try
+            {
+                var response = await _http.GetAsync(all ? "api/maintenance/me/vehicle?all=true" : "api/maintenance/me/vehicle", ct);
+                if (!response.IsSuccessStatusCode) return null;
+                return await response.Content.ReadFromJsonAsync<MyVehicleDetailDto>(Json, ct);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Maintenance (my vehicle): {ex.GetType().Name}");
+                return null;
+            }
         }
 
         public async Task<MyVehicleMaintenanceDto?> GetMineAsync(long? odometer = null)

@@ -1,4 +1,4 @@
-using System.Collections.Specialized;
+﻿using System.Collections.Specialized;
 using Microsoft.Maui.Controls.Shapes;
 using Raphael.Driver.DTOs;
 using Raphael.Driver.Services;
@@ -16,7 +16,6 @@ namespace Raphael.Driver.Controls
     public sealed class VehicleMaintenanceCard : ContentView
     {
         private const string EventPrefix = "VEHICLE_MAINTENANCE_";
-        private static bool _asked;
 
         // The store rebuilds its whole list on every change: only a maintenance notification never seen before is a
         // signal, and the ones already on the phone when the card first looks are not.
@@ -75,11 +74,9 @@ namespace Raphael.Driver.Controls
                 foreach (var n in _store.Items.Where(IsMaintenance)) Seen.Add(n.Id.ToString());
             }
             Show();
-            if (!_asked && _service != null)
-            {
-                _asked = true;
-                Ask();
-            }
+            // Asked until an answer arrives: a request that failed (no signal, right after signing in) is retried
+            // the next time the Dashboard shows, instead of leaving the warning hidden for the whole session.
+            if (_service != null && _service.Last is null) Ask();
         }
 
         private void Detach()
@@ -106,6 +103,14 @@ namespace Raphael.Driver.Controls
             _pending = _service.GetMineAsync();
         }
 
+        /// <summary>Sign-out: the next driver on this phone starts clean.</summary>
+        public static void Forget()
+        {
+            Seen.Clear();
+            _seeded = false;
+            _pending = null;
+        }
+
         private static bool IsMaintenance(NotificationDto n) =>
             n.BusinessEventCode?.StartsWith(EventPrefix, StringComparison.OrdinalIgnoreCase) == true;
 
@@ -125,13 +130,10 @@ namespace Raphael.Driver.Controls
             _glyph.SetDynamicResource(Label.TextColorProperty, color);
         }
 
-        private async Task OpenAsync()
+        // RE-115: the warning opens MY VEHICLE (plan and history) instead of a dialog.
+        private static async Task OpenAsync()
         {
-            var answer = _service?.Last;
-            if (answer is null || answer.Items.Count == 0) return;
-            await Shell.Current.DisplayAlert($"{answer.VehicleName} — maintenance",
-                MaintenanceService.Describe(answer) + Environment.NewLine + Environment.NewLine
-                + "Let the office know. You can keep driving: this is only a reminder.", "OK");
+            try { await Shell.Current.GoToAsync(nameof(Views.MyVehiclePage)); } catch (Exception) { }
         }
     }
 }
