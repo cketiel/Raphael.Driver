@@ -1,4 +1,4 @@
-using Microsoft.Maui.Controls.Shapes;
+﻿using Microsoft.Maui.Controls.Shapes;
 using Raphael.Driver.DTOs;
 using Raphael.Driver.Services;
 
@@ -37,6 +37,9 @@ namespace Raphael.Driver.Controls
         private readonly Label _line = new() { FontSize = 13 };
         private readonly Border _frame;
         private IComplianceService? _service;
+
+        /// <summary>Sign-out (RE-115): the next driver on this phone never sees this one's documents.</summary>
+        public static void Forget() => _last = null;
 
         public DocumentsStatusCard()
         {

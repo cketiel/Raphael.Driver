@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:viewmodels="clr-namespace:Raphael.Driver.ViewModels"
+             xmlns:controls="clr-namespace:Raphael.Driver.Controls"
+             xmlns:converters="clr-namespace:Raphael.Driver.Converters"
+             x:Class="Raphael.Driver.Views.EarningsPage"
+             Shell.PresentationMode="NotAnimated"
+             x:DataType="viewmodels:EarningsViewModel"
+             BackgroundColor="{DynamicResource PageBackgroundColor}">
+
+    <Shell.TitleView>
+        <controls:PageTitleBar Title="MY PAY" Icon="&#xf555;" ShowBell="False" />
+    </Shell.TitleView>
+
+    <!--
+        RE-115. The rate in force, a period (Today by default), and one card per day. Every figure on a
+        card is one its amount is made of: paid time × hourly rate, or miles with patients × rate per
+        mile, and the breakdown adds up to the paid time. Trims and warnings are the office's (Fleet
+        Productivity), never shown here.
+    -->
+    <ContentPage.Resources>
+        <converters:IsNotNullConverter x:Key="IsNotNullConverter" />
+        <converters:InvertedBoolConverter x:Key="InvertedBoolConverter" />
+        <converters:AllTrueConverter x:Key="AllTrueConverter" />
+        <converters:ResourceBrushConverter x:Key="ResourceBrushConverter" />
+        <Style TargetType="Label" x:Key="SectionTitleStyle">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="CharacterSpacing" Value="1.2" />
+            <Setter Property="TextColor" Value="{DynamicResource SecondaryTextColor}" />
+            <Setter Property="Margin" Value="4,18,0,8" />
+        </Style>
+        <Style TargetType="Border" x:Key="Card">
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardBackgroundColor}" />
+            <Setter Property="Stroke" Value="{DynamicResource SeparatorColor}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+        </Style>
+        <Style TargetType="Label" x:Key="Caption">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{DynamicResource SecondaryTextColor}" />
+        </Style>
+        <Style TargetType="Label" x:Key="Value">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{DynamicResource InkColor}" />
+            <Setter Property="HorizontalOptions" Value="End" />
+        </Style>
+    </ContentPage.Resources>
+
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshCommand}">
+    <ScrollView>
+    <VerticalStackLayout Padding="16,14,16,28">
+
+        <!-- The rate in force -->
+        <Border Padding="0" StrokeThickness="1" StrokeShape="RoundRectangle 20"
+                BackgroundColor="{DynamicResource CardBackgroundColor}" Stroke="{DynamicResource SeparatorColor}">
+            <VerticalStackLayout Padding="18,16" Spacing="3" BackgroundColor="{DynamicResource TintColor}">
+                <Label Text="CURRENT PAY RATE" FontSize="12" FontAttributes="Bold" CharacterSpacing="1.2"
+                       TextColor="{DynamicResource SecondaryTextColor}" />
+                <Label Text="{Binding RateText}" FontSize="26" FontAttributes="Bold" TextColor="{DynamicResource InkColor}"
+                       IsVisible="{Binding HasRate}" />
+                <Label IsVisible="{Binding HasRate}" Style="{StaticResource Caption}">
+                    <Label.FormattedText>
+                        <FormattedString>
+                            <Span Text="{Binding RateKind}" />
+                            <Span Text="  ·  " />
+                            <Span Text="{Binding RateSince}" />
+                        </FormattedString>
+                    </Label.FormattedText>
+                </Label>
+                <Label Text="There is no pay rate on file for you yet. Please ask the office."
+                       IsVisible="{Binding HasRate, Converter={StaticResource InvertedBoolConverter}}"
+                       FontSize="14" TextColor="{DynamicResource InkColor}" />
+            </VerticalStackLayout>
+        </Border>
+
+        <controls:SegmentedTabs Margin="0,14,0,0"
+                                Items="today|&#xf783;|Today;yesterday|&#xf073;|Yesterday;week|&#xf784;|Week;range|&#xf274;|Dates"
+                                Selected="{Binding Period, Mode=TwoWay}" />
+
+        <!-- Any dates: no limit; past 31 days the driver is told it may take minutes. -->
+        <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,12,0,0" IsVisible="{Binding IsCustomRange}">
+            <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout>
+                        <Label Text="FROM" Style="{StaticResource Caption}" FontSize="12" FontAttributes="Bold" />
+                        <DatePicker Date="{Binding RangeFrom}" Format="MMM d, yyyy" FontSize="16" TextColor="{DynamicResource InkColor}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="TO" Style="{StaticResource Caption}" FontSize="12" FontAttributes="Bold" />
+                        <DatePicker Date="{Binding RangeTo}" Format="MMM d, yyyy" FontSize="16" TextColor="{DynamicResource InkColor}" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Button Text="Show my pay" FontSize="15" FontAttributes="Bold" CornerRadius="14" Padding="0,11"
+                        BackgroundColor="{DynamicResource AccentColor}" TextColor="{DynamicResource CardBackgroundColor}"
+                        Command="{Binding ShowRangeCommand}" />
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Loading -->
+        <VerticalStackLayout IsVisible="{Binding IsBusy}" Margin="0,22,0,0" Spacing="8">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" Color="{DynamicResource AccentColor}" HeightRequest="28" />
+            <Label Text="{Binding BusyText}" IsVisible="{Binding BusyText, Converter={StaticResource IsNotNullConverter}}"
+                   HorizontalTextAlignment="Center" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+
+        <Border Padding="12,10" Margin="0,14,0,0" StrokeThickness="0" StrokeShape="RoundRectangle 10" BackgroundColor="{DynamicResource DangerSoftColor}"
+                IsVisible="{Binding Error, Converter={StaticResource IsNotNullConverter}}">
+            <Label Text="{Binding Error}" FontSize="13.5" TextColor="{DynamicResource DangerTextColor}" />
+        </Border>
+
+        <!-- Total of a period: the total, then one line per kind of pay (they add up to it exactly). -->
+        <Border Style="{StaticResource Card}" Padding="0" Margin="0,14,0,0">
+            <Border.IsVisible>
+                <MultiBinding Converter="{StaticResource AllTrueConverter}">
+                    <Binding Path="IsMultiDay" />
+                    <Binding Path="HasResult" />
+                </MultiBinding>
+            </Border.IsVisible>
+            <VerticalStackLayout>
+                <VerticalStackLayout Padding="18,16,18,14" Spacing="2" BackgroundColor="{DynamicResource AccentSoftColor}">
+                    <Label Text="{Binding PeriodTitle}" Style="{StaticResource Caption}" FontAttributes="Bold" />
+                    <Label Text="{Binding TotalText}" FontSize="34" FontAttributes="Bold" TextColor="{DynamicResource InkColor}" />
+                    <Label Text="{Binding TotalDetail}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Groups}" Padding="18,6,18,8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="viewmodels:EarningsGroupItem">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,10">
+                                <Border WidthRequest="34" HeightRequest="34" StrokeThickness="0" StrokeShape="RoundRectangle 10"
+                                        BackgroundColor="{DynamicResource TintColor}" VerticalOptions="Center">
+                                    <Label Text="{Binding Glyph}" FontFamily="FontAwesomeSolid" FontSize="14" TextColor="{DynamicResource AccentColor}"
+                                           HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                                    <Label Text="{Binding Title}" FontSize="14.5" FontAttributes="Bold" TextColor="{DynamicResource InkColor}" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="12.5" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="2" Text="{Binding AmountText}" FontSize="16" FontAttributes="Bold"
+                                       TextColor="{DynamicResource InkColor}" VerticalOptions="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Label Text="{Binding TotalNote}" IsVisible="{Binding TotalNote, Converter={StaticResource IsNotNullConverter}}"
+                       Style="{StaticResource Caption}" TextColor="{DynamicResource WarnColor}" Margin="18,0,18,14" />
+            </VerticalStackLayout>
+        </Border>
+
+        <Label Text="No workday in these dates." IsVisible="{Binding IsEmpty}" Margin="4,18,0,0" Style="{StaticResource Caption}" FontSize="14" />
+
+        <!-- One card per day: date block, kind of pay, amount; a tap opens what the amount is made of. -->
+        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Days}" Spacing="10" Margin="0,14,0,0">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="viewmodels:EarningsDayItem">
+                    <Border Style="{StaticResource Card}" Padding="14,14,16,14">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleCommand}" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="10">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                <!-- Date block -->
+                                <Border WidthRequest="58" Padding="0,7" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                                        BackgroundColor="{DynamicResource TintColor}" VerticalOptions="Start">
+                                    <VerticalStackLayout Spacing="0">
+                                        <Label Text="{Binding Weekday}" FontSize="10.5" FontAttributes="Bold" CharacterSpacing="0.8"
+                                               HorizontalOptions="Center" TextColor="{DynamicResource AccentColor}" />
+                                        <Label Text="{Binding DayNumber}" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center"
+                                               TextColor="{DynamicResource InkColor}" />
+                                        <Label Text="{Binding Month}" FontSize="10.5" CharacterSpacing="0.8" HorizontalOptions="Center"
+                                               TextColor="{DynamicResource SecondaryTextColor}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                                <!-- Kind of pay and what was done -->
+                                <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                    <Border Padding="9,3" StrokeThickness="0" StrokeShape="RoundRectangle 9" HorizontalOptions="Start"
+                                            BackgroundColor="{DynamicResource AccentSoftColor}" IsVisible="{Binding HasRate}">
+                                        <Label FontSize="12" TextColor="{DynamicResource AccentColor}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="{Binding RateGlyph}" FontFamily="FontAwesomeSolid" FontSize="10.5" />
+                                                    <Span Text="  " />
+                                                    <Span Text="{Binding RateChip}" FontAttributes="Bold" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                    </Border>
+                                    <Label Text="{Binding SummaryText}" FontSize="14" TextColor="{DynamicResource InkColor}" IsVisible="{Binding HasFigures}" />
+                                </VerticalStackLayout>
+                                <!-- Amount -->
+                                <VerticalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                                    <Label Text="{Binding AmountText}" FontSize="22" FontAttributes="Bold" HorizontalOptions="End"
+                                           TextColor="{DynamicResource InkColor}" IsVisible="{Binding HasAmount}" />
+                                    <Border Padding="8,2" StrokeThickness="0" StrokeShape="RoundRectangle 8" HorizontalOptions="End"
+                                            BackgroundColor="{DynamicResource WarnSoftColor}" IsVisible="{Binding IsProvisional}">
+                                        <Label Text="PROVISIONAL" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource WarnColor}" />
+                                    </Border>
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <Label Text="{Binding Note}" IsVisible="{Binding HasNote}" FontSize="13.5" TextColor="{DynamicResource SecondaryTextColor}" />
+
+                            <!-- What the amount is made of: only figures that add up to it. -->
+                            <VerticalStackLayout IsVisible="{Binding IsExpanded}" Spacing="10">
+                                <BoxView HeightRequest="1" Color="{DynamicResource SeparatorColor}" />
+
+                                <!-- Hourly: the paid time, as a bar and a legend that add up to it. -->
+                                <VerticalStackLayout IsVisible="{Binding ShowBar}" Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="PAID TIME" Style="{StaticResource Caption}" FontSize="12" FontAttributes="Bold" CharacterSpacing="1" />
+                                        <Label Grid.Column="1" Text="{Binding PaidTimeText}" Style="{StaticResource Value}" FontSize="15" />
+                                    </Grid>
+                                    <controls:SegmentBar Parts="{Binding BarParts}" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding VisibleParts}" Spacing="6">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="viewmodels:EarningsPart">
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                    <Ellipse WidthRequest="10" HeightRequest="10" VerticalOptions="Center" Fill="{Binding ColorKey, Converter={StaticResource ResourceBrushConverter}}" />
+                                                    <Label Grid.Column="1" Text="{Binding Label}" Style="{StaticResource Caption}" FontSize="13.5" />
+                                                    <Label Grid.Column="2" Text="{Binding Text}" Style="{StaticResource Value}" FontAttributes="None" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+
+                                <!-- Per mile: the miles with patients are what is paid. -->
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsPerMile}">
+                                    <Label Text="MILES WITH PATIENTS" Style="{StaticResource Caption}" FontSize="12" FontAttributes="Bold" CharacterSpacing="1" />
+                                    <Label Grid.Column="1" Text="{Binding MilesText}" Style="{StaticResource Value}" FontSize="15" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="Trips completed" Style="{StaticResource Caption}" FontSize="13.5" />
+                                    <Label Grid.Column="1" Text="{Binding TripsText}" Style="{StaticResource Value}" FontAttributes="None" />
+                                </Grid>
+
+                                <!-- The calculation, as one line the driver can check. -->
+                                <Border Padding="12,10" StrokeThickness="0" StrokeShape="RoundRectangle 10" BackgroundColor="{DynamicResource TintColor}"
+                                        IsVisible="{Binding HasAmount}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Formula}" FontSize="13" TextColor="{DynamicResource InkColor}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding AmountText}" FontSize="16" FontAttributes="Bold"
+                                               TextColor="{DynamicResource InkColor}" VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </VerticalStackLayout>
+
+        <Label Text="Pull down to update." HorizontalTextAlignment="Center" Margin="0,16,0,0" Style="{StaticResource Caption}" FontSize="12" />
+    </VerticalStackLayout>
+    </ScrollView>
+    </RefreshView>
+</ContentPage>

@@ -65,8 +65,10 @@ namespace Raphael.Driver.ViewModels
 
         /// <summary>account, appearance or navigation.</summary>
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(IsAccount), nameof(IsAppearance), nameof(IsNavigation))]
-        private string _tab = "account";
+        [NotifyPropertyChangedFor(nameof(IsWork), nameof(IsAccount), nameof(IsAppearance), nameof(IsNavigation))]
+        private string _tab = "work";
+        // RE-115: Work holds the driver's fixed data (pay, documents); Account only the sign-in and the version.
+        public bool IsWork => Tab == "work";
         public bool IsAccount => Tab == "account";
         public bool IsAppearance => Tab == "appearance";
         public bool IsNavigation => Tab == "navigation";

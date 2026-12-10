@@ -1,4 +1,4 @@
-namespace Raphael.Driver.DTOs
+﻿namespace Raphael.Driver.DTOs
 {
     // Copies of Raphael.Backend/Raphael.Shared/DTOs/Maintenance/MaintenanceDtos.cs (RE-112).
     // ⚠️ Manual copies: a field added there and not here is a field this app never sees.
@@ -11,7 +11,10 @@ namespace Raphael.Driver.DTOs
         public string Title { get; set; } = string.Empty;
         public int IntervalMiles { get; set; }
 
-        /// <summary>DUE_SOON, DUE or OVERDUE here: the server sends only what needs attention.</summary>
+        /// <summary>
+        /// OK, DUE_SOON, DUE, OVERDUE, NO_DATA or SUSPECT. In <see cref="MyVehicleMaintenanceDto"/> only the three
+        /// that need attention arrive; in <see cref="MyVehicleDetailDto"/> (RE-115) every item of the plan.
+        /// </summary>
         public string Status { get; set; } = string.Empty;
 
         public long? LastServiceOdometer { get; set; }
@@ -31,5 +34,29 @@ namespace Raphael.Driver.DTOs
         public string? VehicleName { get; set; }
         public long? Odometer { get; set; }
         public List<VehicleMaintenanceItemDto> Items { get; set; } = new();
+    }
+
+    /// <summary>RE-115, Settings › Work › MY VEHICLE: today's vehicle, its whole plan and its service visits.</summary>
+    public class MyVehicleDetailDto
+    {
+        public int? VehicleId { get; set; }
+        public string? VehicleName { get; set; }
+        public long? Odometer { get; set; }
+        public DateTime? OdometerAtUtc { get; set; }
+        public string WorstStatus { get; set; } = string.Empty;
+        public List<VehicleMaintenanceItemDto> Items { get; set; } = new();
+        public List<MyMaintenanceVisitDto> Visits { get; set; } = new();
+        public DateTime? HistorySince { get; set; }
+        public bool HasOlder { get; set; }
+    }
+
+    /// <summary>One visit to the shop: the items done the same day at the same odometer.</summary>
+    public class MyMaintenanceVisitDto
+    {
+        public DateTime PerformedOn { get; set; }
+        public long Odometer { get; set; }
+        public bool IsBaseline { get; set; }
+        public bool IsEstimated { get; set; }
+        public List<string> Items { get; set; } = new();
     }
 }

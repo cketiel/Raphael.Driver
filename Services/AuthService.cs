@@ -61,6 +61,14 @@ namespace Raphael.Driver.Services
             // call was trying to get away from.
             Configuration.ApiEnvironment.PreserveAcross(Preferences.Clear);
 
+            // RE-115: what this driver saw stays with this driver. Phones change hands between shifts, and these
+            // answers are kept in memory for speed: pay, today's van and its maintenance.
+            Controls.EarningsCard.Forget();
+            Controls.DocumentsStatusCard.Forget();
+            Controls.MyVehicleCard.Forget();
+            Controls.VehicleMaintenanceCard.Forget();
+            MaintenanceService.Forget();
+
             // Stop GPS tracking
             if (_gpsService.IsTracking)
             {

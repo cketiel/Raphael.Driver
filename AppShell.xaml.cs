@@ -51,6 +51,8 @@ namespace Raphael.Driver
             Routing.RegisterRoute(nameof(FutureDetailPage), typeof(FutureDetailPage));
             Routing.RegisterRoute(nameof(TripNotesPage), typeof(TripNotesPage)); // RE-054
             Routing.RegisterRoute(nameof(DocumentsPage), ReadyPages.Documents); // RE-065
+            Routing.RegisterRoute(nameof(Views.EarningsPage), typeof(Views.EarningsPage)); // RE-115
+            Routing.RegisterRoute(nameof(Views.MyVehiclePage), typeof(Views.MyVehiclePage)); // RE-115
             Routing.RegisterRoute(nameof(DocumentUploadPage), ReadyPages.DocumentUpload);
 
             //Routing.RegisterRoute("LoginPage", typeof(Views.LoginPage));
