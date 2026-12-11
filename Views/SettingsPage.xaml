@@ -92,15 +92,16 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                     <controls:ThemeSwitcher CapsuleColor="{DynamicResource TintColor}"
                                             RingColor="{DynamicResource InkColor}" />
-                    <Button Grid.Column="1"
-                            Text="Use phone setting"
-                            Command="{Binding FollowPhoneThemeCommand}"
-                            BackgroundColor="Transparent"
-                            TextColor="{DynamicResource TertiaryTextColor}"
-                            FontSize="14"
-                            Padding="0"
-                            HorizontalOptions="End"
-                            VerticalOptions="Center" />
+<HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="End" VerticalOptions="Center">
+                        <Label Text="Follow phone"
+                               TextColor="{DynamicResource InkColor}"
+                               FontSize="14"
+                               VerticalOptions="Center" />
+                        <Switch IsToggled="{Binding FollowsPhone}"
+                                OnColor="{DynamicResource AccentColor}"
+                                VerticalOptions="Center"
+                                SemanticProperties.Description="Follow the phone's light or dark setting" />
+                    </HorizontalStackLayout>
                 </Grid>
             </Border>
 

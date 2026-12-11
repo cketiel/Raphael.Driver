@@ -9,8 +9,8 @@ namespace Raphael.Driver.Views
     /// Everything is a function of <see cref="Time"/>, so one clock drives the drawing and the
     /// labels of <see cref="SplashPage"/> alike. Positions and sizes are in hundredths of the page
     /// width, the design's own unit, and the timing is the design's own, 2.7 s, from
-    /// _meta/design/driver-splash/round-4.html (17 · Q). The logo has no halo: the company dropped
-    /// it from the official logo (2026-10-31).
+    /// _meta/design/driver-splash/round-4.html (17 · Q). The logo carries the angel's gold halo, as the
+    /// official logo does since 2026-11-02.
     /// </para>
     /// </summary>
     public sealed class SplashDrawable : IDrawable
@@ -225,6 +225,13 @@ namespace Raphael.Driver.Views
             DrawTraveller(canvas, 31.5f, SideLeft);
             DrawTraveller(canvas, 68.5f, SideRight);
 
+            canvas.RestoreState();
+
+            // The angel's halo, part of the official logo (logo_official.svg): over the disc, unclipped.
+            canvas.SaveState();
+            canvas.StrokeColor = Color.FromArgb("#E9A23B");
+            canvas.StrokeSize = 2.1f;
+            canvas.DrawEllipse(50 - 8.6f, 21.4f - 2.4f, 17.2f, 4.8f);
             canvas.RestoreState();
         }
 
