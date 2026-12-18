@@ -141,17 +141,27 @@
                 </VerticalStackLayout>
 
                 <Label Text="EXPIRATION DATE" Style="{StaticResource Section}" />
-                <Border StrokeThickness="1.5" StrokeShape="RoundRectangle 12" Padding="14,4"
-                        BackgroundColor="{DynamicResource CardBackgroundColor}" Stroke="{DynamicResource SeparatorColor}">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                        <Label Text="&#xf073;" FontFamily="FontAwesomeSolid" FontSize="18" VerticalOptions="Center"
-                               TextColor="{DynamicResource AccentColor}" />
-                        <DatePicker Grid.Column="1" Date="{Binding ExpiresOn}" MinimumDate="{Binding MinimumDate}"
-                                    Format="MMMM d, yyyy" FontSize="17" TextColor="{DynamicResource InkColor}" />
+                <!-- RE-119: a document that never expires asks for no date; a certificate may have none. -->
+                <VerticalStackLayout Spacing="6" IsVisible="{Binding AsksDate}">
+                    <Border StrokeThickness="1.5" StrokeShape="RoundRectangle 12" Padding="14,4" IsEnabled="{Binding DateEnabled}"
+                            BackgroundColor="{DynamicResource CardBackgroundColor}" Stroke="{DynamicResource SeparatorColor}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Label Text="&#xf073;" FontFamily="FontAwesomeSolid" FontSize="18" VerticalOptions="Center"
+                                   TextColor="{DynamicResource AccentColor}" />
+                            <DatePicker Grid.Column="1" Date="{Binding ExpiresOn}" MinimumDate="{Binding MinimumDate}"
+                                        Format="MMMM d, yyyy" FontSize="17" TextColor="{DynamicResource InkColor}" />
+                        </Grid>
+                    </Border>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding CanSkipDate}">
+                        <CheckBox IsChecked="{Binding NoExpiry}" Color="{DynamicResource AccentColor}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="This document has no expiration date" FontSize="14.5" VerticalOptions="Center"
+                               TextColor="{DynamicResource InkColor}" />
                     </Grid>
-                </Border>
-                <Label Text="The last day it is valid, as printed on the document. Required."
-                       FontSize="12.5" TextColor="{DynamicResource TertiaryTextColor}" Margin="4,0" />
+                    <Label Text="{Binding DateHint}" FontSize="12.5" TextColor="{DynamicResource TertiaryTextColor}" Margin="4,0" />
+                </VerticalStackLayout>
+                <Label Text="This document does not expire." FontSize="14.5" Margin="4,0"
+                       IsVisible="{Binding AsksDate, Converter={StaticResource InvertedBoolConverter}}"
+                       TextColor="{DynamicResource SecondaryTextColor}" />
 
                 <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource IsNotNullConverter}}"
                        FontSize="14" TextColor="{DynamicResource DangerTextColor}" Margin="4,6,4,0" />
