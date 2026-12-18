@@ -54,6 +54,18 @@ namespace Raphael.Driver.Controls.Menu
         /// <summary>What each style plays when an item is tapped, from the page on screen to the
         /// tapped one, before the page changes: the selection moves where the driver is looking.</summary>
         private readonly List<Action<int, int>> _arrivals = [];
+        /// <summary>What each style plays when its page appears after another main page: the
+        /// selection travels from the item of the page left (<see cref="s_lastKey"/>) to this one.</summary>
+        private readonly List<Action<int, int>> _enters = [];
+        /// <summary>Endless animations, started again whenever the page comes back on screen.</summary>
+        private readonly List<Action> _clocks = [];
+        private static string? s_lastKey;
+        private readonly Label?[] _barGlyph = new Label?[4], _barText = new Label?[4];
+        private Color _tabOn = Colors.Black, _tabOff = Colors.Gray;
+        private Color? _glyphOn;
+        /// <summary>From the screen edge to the first column of the bar (12 for a floating bar).</summary>
+        private double _barInset = 6;
+        private Action? _onPanelShown;
         private Action? _onOpen, _onClose, _onCancelOut;
         private Func<int, double, double, (double X, double Y)>? _fanAt;
         private double _fanW = 84, _fanH = 80;
@@ -166,7 +178,11 @@ namespace Raphael.Driver.Controls.Menu
             page.Disappearing += (_, _) => menu.CloseAll();
             page.Appearing += (_, _) =>
             {
+                // A page kept from before shows its menu as it was built: if the style or the theme
+                // changed meanwhile, rebuild it now, before it is drawn, so the old style never shows.
+                if (menu._style != MenuStyleManager.Current || menu._theme != ThemeManager.Effective) menu.Rebuild();
                 menu.Settle();
+                menu.Enter();
             };
         }
 
@@ -223,6 +239,9 @@ namespace Raphael.Driver.Controls.Menu
             _settles.Clear();
             _placers.Clear();
             _arrivals.Clear();
+            _enters.Clear();
+            _clocks.Clear();
+            _onPanelShown = null;
             _panel = null!;
             _confirm = null!;
             _onOpen = _onClose = _onCancelOut = null;
@@ -253,6 +272,17 @@ namespace Raphael.Driver.Controls.Menu
             }
             foreach (var settle in _settles) settle();
             Place();
+            foreach (var clock in _clocks) clock();
+        }
+
+        /// <summary>Plays the arrival from the page the driver came from, once this one is on screen.</summary>
+        private void Enter()
+        {
+            var a = s_lastKey == null ? -1 : Index(s_lastKey);
+            var b = Index(_current);
+            if (b >= 0) s_lastKey = _current;
+            if (a < 0 || b < 0 || a == b || Width <= 0) return;
+            foreach (var enter in _enters) enter(a, b);
         }
 
         private readonly List<Action> _settles = [];
@@ -268,6 +298,8 @@ namespace Raphael.Driver.Controls.Menu
             _style = _preview ?? MenuStyleManager.Current;
             _theme = ThemeManager.Effective;
             _reserve = BarH + 4;
+            _barInset = 6;
+            _glyphOn = null;
 
             _veil = new BoxView { Color = Colors.Black, Opacity = 0, IsVisible = false, ZIndex = 20 };
             _veil.GestureRecognizers.Add(Tap(() => { var asking = _confirmOpen; CloseAll(); if (asking) _onCancelOut?.Invoke(); }));
@@ -277,6 +309,7 @@ namespace Raphael.Driver.Controls.Menu
             {
                 case MenuStyle.AngelWings:
                 case MenuStyle.AngelDove: BuildAngel(); break;
+                case MenuStyle.AngelFan: BuildAngelFan(); break;
                 case MenuStyle.Crescent: BuildCrescent(); break;
                 case MenuStyle.Pulse: BuildPulse(); break;
                 case MenuStyle.Radar: BuildRadar(); break;
@@ -351,6 +384,71 @@ namespace Raphael.Driver.Controls.Menu
                 _center.ScaleTo(1, 250);
             };
             ArcFan(124, [-62, -31, 0, 31, 62]);
+        }
+
+        /// <summary>
+        /// K with the fan instead of the wings (round 3, «#k»): the halo floats over the page in use
+        /// and, when another page opens, flies there with a spring, stretches and floats on; the icon
+        /// bounces and the colours cross-fade. The logo rises and glows, and the fan spreads from it.
+        /// </summary>
+        private void BuildAngelFan()
+        {
+            Bar(CardBrush(.97f), IsLightish ? "InkColor" : "AccentColor");
+            // «.kw .halo»: 34 x 9, 2.5 gold, with its glow, 5 px into the bar.
+            var halo = Halo(34, 9, Gold());
+            halo.Shadow = new Shadow { Brush = Gold(), Radius = 8, Opacity = .9f, Offset = new Point(0, 0) };
+            Add(halo);
+            _clocks.Add(() => Bob(halo));
+            _placers.Add(() => { var x = ItemX(Index(_current)); At(halo, (x ?? -200) - 17, Height - BarH + 5); });
+            _enters.Add((a, b) =>
+            {
+                // transform .55s cubic-bezier(.34,1.5,.5,1) and «haloGo»: from 40% wide and faint,
+                // 130% at 60%, then its size.
+                SlideIn(halo, a, b, 550, Spring);
+                halo.AbortAnimation("go");
+                new Animation(u =>
+                {
+                    halo.ScaleX = u < .6 ? .4 + .9 * EaseOut.Ease(u / .6) : 1.3 - .3 * EaseOut.Ease((u - .6) / .4);
+                    halo.Opacity = .2 + .8 * EaseOut.Ease(u);
+                }, 0, 1).Commit(halo, "go", 16, 550, Easing.Linear, (_, _) => { halo.ScaleX = 1; halo.Opacity = 1; });
+                Bump(b);
+                FadeTabs(a, b);
+            });
+            // The fan itself, behind the buttons and over the veil.
+            var fanDraw = new FanDrawable();
+            var fan = new GraphicsView { Drawable = fanDraw, ZIndex = 21, InputTransparent = true, BackgroundColor = Colors.Transparent, IsVisible = false };
+            Add(fan);
+            _placers.Add(() => { fanDraw.Center = new PointF((float)Cx, (float)Cy); fanDraw.Radius = (float)(124 * Math.Max(1, Width / 340) + 62); fan.Invalidate(); });
+            void Spread(float to, uint ms, Easing easing, Action? done = null)
+            {
+                var from = fanDraw.Open;
+                fan.AbortAnimation("spread");
+                new Animation(v => { fanDraw.Open = (float)v; fan.Invalidate(); }, from, to)
+                    .Commit(fan, "spread", 16, ms, easing, (_, _) => done?.Invoke());
+            }
+            _center = LogoButton(CenterD);
+            CenterAt();
+            // Open: the logo rises 6 px, grows to 106% and glows gold («.fan-on .kw .ctr»).
+            var rest = _center.Shadow;
+            var glow = new Shadow { Brush = new SolidColorBrush(Color.FromArgb(IsInfrared ? "#FF6F61" : "#F2C14E")), Radius = 26, Opacity = .7f, Offset = new Point(0, 0) };
+            _onOpen = () =>
+            {
+                fan.IsVisible = true;
+                Spread(1, 550, FanSpring);
+                _center!.Shadow = glow;
+                _center.TranslateTo(0, -6, 350, Spring);
+                _center.ScaleTo(1.06, 350, Spring);
+            };
+            _onClose = () =>
+            {
+                fan.AbortAnimation("spread");
+                fanDraw.Open = 0;
+                fan.IsVisible = false;
+                _center!.Shadow = rest;
+                _center.TranslateTo(0, 0, 250, Spring);
+                _center.ScaleTo(1, 250, Spring);
+            };
+            ArcFan(124, [-64, -32, 0, 32, 64]);
         }
 
         /// <summary>N: the four on the arc the thumb draws, the logo in the corner, for either hand.</summary>
@@ -945,54 +1043,139 @@ namespace Raphael.Driver.Controls.Menu
 
         // ---------------- Season ----------------
 
-        /// <summary>U: a night-blue bar with snow on top and coloured lights, snow falling, and a gold
-        /// star over the page.</summary>
+        /// <summary>
+        /// U, Christmas and New Year (round 4, «#pU»): a floating night-blue bar with snow piled on
+        /// top and a string of twinkling lights; snow falls over the whole page; a gold star jumps to
+        /// the page in use; the logo wears the angel's halo; and All options opens the night sky
+        /// over Bethlehem.
+        /// </summary>
         private void BuildChristmas()
         {
-            var bar = Bar(new LinearGradientBrush([new GradientStop(Color.FromArgb("#123456"), 0), new GradientStop(Color.FromArgb("#0A1E33"), 1)], new Point(0, 0), new Point(0, 1)), null, "#FFE8A3", "#C6D8E6");
-            var snow = new Border { HeightRequest = 12, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(12, 12, 6, 6) }, BackgroundColor = Colors.White, VerticalOptions = LayoutOptions.End, Margin = new Thickness(4, 0, 4, BarH - 6), ZIndex = 11, InputTransparent = true };
+            const double H = 66, Bottom = 10;
+            double Top() => Height - Bottom - H;
+            _barInset = 12;
+            var gold = Color.FromArgb("#FFD24A");
+
+            // «.snow»: over the page, under the bar; it takes no touches.
+            var fall = new SnowDrawable(IsLightish);
+            var snow = new GraphicsView { Drawable = fall, ZIndex = 9, InputTransparent = true, BackgroundColor = Colors.Transparent };
             Add(snow);
-            var lights = new HorizontalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.End, HorizontalOptions = LayoutOptions.Fill, Margin = new Thickness(14, 0, 14, BarH - 18), ZIndex = 11, InputTransparent = true };
-            string[] colours = ["#FF6F61", "#FFD24A", "#5FD38F", "#7CC8E0"];
-            for (var i = 0; i < 12; i++)
-            {
-                var bulb = new BoxView { WidthRequest = 6, HeightRequest = 9, CornerRadius = 3, Color = Color.FromArgb(colours[i % 4]), Margin = new Thickness(0, 0, 22, 0) };
-                lights.Add(bulb);
-                var off = i * .23;
-                Loop(bulb, 1600, t => bulb.Opacity = .45 + .55 * Math.Abs(Math.Cos(Math.PI * (t + off))));
-            }
+            _clocks.Add(() => Clock(snow, fall));
+
+            var bar = Bar(new LinearGradientBrush([new GradientStop(Color.FromArgb("#123456"), 0), new GradientStop(Color.FromArgb("#0A1E33"), 1)], new Point(0, 0), new Point(0, 1)), null, "#FFE8A3", "#C6D8E6");
+            bar.HeightRequest = H;
+            bar.Margin = new Thickness(8, 0, 8, Bottom);
+            bar.StrokeShape = new RoundRectangle { CornerRadius = 22 };
+            bar.Shadow = new Shadow { Brush = Color.FromArgb("#030C12"), Opacity = .7f, Radius = 24, Offset = new Point(0, 12) };
+            ((Grid)bar.Content).Padding = new Thickness(4, 8, 4, 0);
+            // The item in use: its icon gold and glowing («.xm button.on svg»).
+            _glyphOn = gold;
+            var on = Index(_current);
+            for (var i = 0; i < 4; i++)
+                if (_barGlyph[i] is { } g)
+                {
+                    g.FontAttributes = FontAttributes.Bold;
+                    if (i == on) { g.TextColor = gold; g.Shadow = new Shadow { Brush = gold, Radius = 6, Opacity = .9f, Offset = new Point(0, 0) }; }
+                }
+            for (var i = 0; i < 4; i++) if (_barText[i] is { } t) t.FontAttributes = FontAttributes.Bold;
+
+            var cap = new GraphicsView { Drawable = new SnowCapDrawable(IsLightish), HeightRequest = 26, ZIndex = 11, InputTransparent = true, BackgroundColor = Colors.Transparent, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start };
+            Add(cap);
+            _placers.Add(() => { cap.WidthRequest = Math.Max(0, Width - 28); At(cap, 14, Top() - 15); });
+
+            var bulbs = new LightsDrawable();
+            var lights = new GraphicsView { Drawable = bulbs, HeightRequest = 18, ZIndex = 11, InputTransparent = true, BackgroundColor = Colors.Transparent, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start };
             Add(lights);
-            var star = Glyph("", 20, null);
-            star.TextColor = Color.FromArgb("#FFD24A");
-            star.ZIndex = 11;
-            star.InputTransparent = true;
-            star.Shadow = new Shadow { Brush = new SolidColorBrush(Color.FromArgb("#FFD24A")), Radius = 8, Opacity = .9f };
-            star.HorizontalOptions = LayoutOptions.Start;
-            star.VerticalOptions = LayoutOptions.Start;
-            star.WidthRequest = 24;
+            _clocks.Add(() => Clock(lights, bulbs));
+            _placers.Add(() => { lights.WidthRequest = Math.Max(0, Width - 40); At(lights, 20, Top() + 3); });
+
+            // «.xm .star»: 24 px, 30 px over the bar; on arrival it flies there with a spring,
+            // growing from 40% and turning from -120°.
+            var star = new GraphicsView { Drawable = new StarDrawable(), WidthRequest = 24, HeightRequest = 24, ZIndex = 11, InputTransparent = true, BackgroundColor = Colors.Transparent, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start };
             Add(star);
-            Slide(star, 12, () => Height - BarH - 30, (v, _) => v.RotateTo(360, 420, Easing.CubicOut));
-            var rnd = new Random(7);
-            for (var i = 0; i < 16; i++)
+            _placers.Add(() => { var x = ItemX(Index(_current)); At(star, (x ?? -200) - 12, Top() - 30); });
+            _enters.Add((a, b) =>
             {
-                var flake = new BoxView { WidthRequest = 4, HeightRequest = 4, CornerRadius = 2, Color = IsLightish ? Color.FromArgb("#BFD6E6") : Colors.White, ZIndex = 5, InputTransparent = true, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start, Opacity = .85 };
-                Add(flake);
-                var fx = rnd.NextDouble();
-                var dur = (uint)(7000 + rnd.Next(7000));
-                var start = rnd.NextDouble();
-                _placers.Add(() => At(flake, fx * Width, 0));
-                Loop(flake, dur, t => { var k = (t + start) % 1; flake.TranslationY = k * Math.Max(Height, 600); flake.TranslationX = Math.Sin(k * 6) * 10; });
+                SlideIn(star, a, b, 600, Spring);
+                star.AbortAnimation("go");
+                new Animation(u => { var e = EaseOut.Ease(u); star.Scale = .4 + .6 * e; star.Rotation = -120 * (1 - e); }, 0, 1)
+                    .Commit(star, "go", 16, 600, Easing.Linear, (_, _) => { star.Scale = 1; star.Rotation = 0; });
+                Bump(b);
+                FadeTabs(a, b);
+            });
+
+            // «.xm .ctr»: 74 px, white to frost, a 4 px gold ring, a soft wider ring and a glow; the
+            // halo floats 14 px above it. One group, so all of it rises when the sky opens.
+            var ring = new Ellipse { WidthRequest = 82, HeightRequest = 82, Fill = new SolidColorBrush(gold.WithAlpha(.25f)), HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 14, 0, 0) };
+            var disc = new Border
+            {
+                WidthRequest = 74, HeightRequest = 74, StrokeShape = new Ellipse(), StrokeThickness = 4, Stroke = new SolidColorBrush(gold),
+                Background = new RadialGradientBrush([new GradientStop(Colors.White, 0), new GradientStop(Color.FromArgb("#E9F1F7"), .6f), new GradientStop(Color.FromArgb("#C8D9E6"), 1)], new Point(.5, .4), .6),
+                Shadow = new Shadow { Brush = gold, Radius = 26, Opacity = .45f, Offset = new Point(0, 0) },
+                Content = Logo(46), HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(4, 18, 0, 0),
+            };
+            var crown = Halo(46, 12, new SolidColorBrush(gold));
+            crown.StrokeThickness = 3;
+            crown.Shadow = new Shadow { Brush = gold, Radius = 10, Opacity = .9f, Offset = new Point(0, 0) };
+            crown.Margin = new Thickness(18, 4, 0, 0);
+            var group = new Grid { WidthRequest = 82, HeightRequest = 96, ZIndex = 12, Children = { ring, disc, crown } };
+            _clocks.Add(() => Bob(crown));
+            _center = group;
+            _placers.Add(() => At(group, Cx - 41, Top() - 48));
+            _onOpen = () => { group.TranslateTo(0, -4, 350, Spring); group.ScaleTo(1.05, 350, Spring); };
+            _onClose = () => { group.TranslateTo(0, 0, 250, Spring); group.ScaleTo(1, 250, Spring); };
+        }
+
+        /// <summary>
+        /// All options at Christmas («.nat»): the night sky over Bethlehem, the greeting, and the
+        /// eight options in four columns, with Sign out last and its question.
+        /// </summary>
+        private void BuildNativity()
+        {
+            var sky = new NativitySkyDrawable();
+            var skyView = new GraphicsView { Drawable = sky, HeightRequest = 118, InputTransparent = true, BackgroundColor = Colors.Transparent };
+            _onPanelShown = () => Clock(skyView, sky, () => _panelOpen);
+            // The whole 300 x 118 picture, never cropped: the star over the light stays in view.
+            skyView.SizeChanged += (_, _) =>
+            {
+                var h = skyView.Width * 118 / 300;
+                if (skyView.Width > 0 && Math.Abs(skyView.HeightRequest - h) > 1) skyView.HeightRequest = h;
+            };
+            var today = DateTime.Today;
+            var year = today.Month == 12 ? today.Year + 1 : today.Year;
+            var title = new Label { Text = $"Merry Christmas · Happy {year}", FontSize = 15, FontAttributes = FontAttributes.Bold, CharacterSpacing = .3, TextColor = Color.FromArgb("#FFE8A3"), HorizontalTextAlignment = TextAlignment.Center };
+            var sub = new Label { Text = "Raphael, the Rider’s Angel, rides with you", FontSize = 11, TextColor = Color.FromArgb("#C6D8E6"), HorizontalTextAlignment = TextAlignment.Center, Margin = new Thickness(0, 2, 0, 8) };
+
+            var grid = new Grid { ColumnDefinitions = Columns("*,*,*,*"), RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 6, RowSpacing = 6, Padding = new Thickness(10, 0, 10, 12) };
+            Item[] items = [.. Main, Messages, Contact, ChangeRoute, SignOut];
+            for (var i = 0; i < items.Length; i++)
+            {
+                var it = items[i];
+                var isOut = it == SignOut;
+                var icon = Glyph(it.Glyph, 20, null);
+                icon.TextColor = Color.FromArgb(isOut ? "#FF8A7A" : "#FFD24A");
+                var name = new Label { Text = it.Label, FontSize = 10.5, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.TailTruncation, TextColor = Color.FromArgb(isOut ? "#FFD0C9" : "#E6F0F7") };
+                var b = new Border
+                {
+                    StrokeShape = new RoundRectangle { CornerRadius = 14 }, StrokeThickness = 1, Padding = new Thickness(2, 9),
+                    BackgroundColor = isOut ? Color.FromRgba(255, 111, 97, 46) : Colors.White.WithAlpha(.08f),
+                    Stroke = new SolidColorBrush(isOut ? Color.FromRgba(255, 138, 122, 128) : Colors.White.WithAlpha(.12f)),
+                    Content = new VerticalStackLayout { Spacing = 5, Children = { icon, name } },
+                };
+                SemanticProperties.SetDescription(b, it.Label);
+                b.GestureRecognizers.Add(Tap(() => Run(it)));
+                grid.Add(b, i % 4, i / 4);
             }
-            var c = LogoButton(74);
-            c.Stroke = new SolidColorBrush(Color.FromArgb("#FFD24A"));
-            c.StrokeThickness = 4;
-            c.Shadow = new Shadow { Brush = new SolidColorBrush(Color.FromArgb("#FFD24A")), Radius = 18, Opacity = .6f };
-            _center = c;
-            _placers.Add(() => At(c, Cx - 37, Height - BarH - 30));
-            var crown = Halo(46, 12, new SolidColorBrush(Color.FromArgb("#FFD24A")));
-            Add(crown);
-            Bob(crown);
-            _placers.Add(() => At(crown, Cx - 23, Height - BarH - 46));
+
+            _panel = new Border
+            {
+                StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 24 }, Padding = 0, VerticalOptions = LayoutOptions.End,
+                Margin = new Thickness(12, 0, 12, 92), IsVisible = false, Opacity = 0, ZIndex = 24,
+                Background = new RadialGradientBrush([new GradientStop(Color.FromArgb("#1E4C7A"), 0), new GradientStop(Color.FromArgb("#0B1E36"), .7f)], new Point(.5, 0), 1),
+                Shadow = new Shadow { Brush = Colors.Black, Opacity = .7f, Radius = 40, Offset = new Point(0, 20) },
+                Content = new VerticalStackLayout { Children = { skyView, title, sub, grid } },
+            };
+            Add(_panel);
         }
 
         // =====================================================================================
@@ -1016,10 +1199,11 @@ namespace Raphael.Driver.Controls.Menu
                 var it = Main[i];
                 var on = it.Key == _current;
                 View icon;
+                Label? glyph = null;
                 if (face != null) icon = face(it, on);
                 else
                 {
-                    var g = Glyph(it.Glyph, 20, onHex == null && offHex == null ? (on ? onKey ?? "InkColor" : "SecondaryTextColor") : null);
+                    var g = glyph = Glyph(it.Glyph, 20, onHex == null && offHex == null ? (on ? onKey ?? "InkColor" : "SecondaryTextColor") : null);
                     if (onHex != null || offHex != null) g.TextColor = Color.FromArgb(on ? onHex ?? "#FFFFFF" : offHex ?? "#8EA2AD");
                     else if (on && _style == MenuStyle.SteeringWheel) g.SetDynamicResource(Label.TextColorProperty, "NextColor");
                     icon = g;
@@ -1031,7 +1215,11 @@ namespace Raphael.Driver.Controls.Menu
                 SemanticProperties.SetDescription(v, it.Label);
                 v.GestureRecognizers.Add(Tap(() => Run(it)));
                 grid.Add(v, cols[i]);
+                _barGlyph[i] = glyph;
+                _barText[i] = text;
             }
+            _tabOn = onHex != null ? Color.FromArgb(onHex) : ThemeManager.GetColor(onKey ?? "InkColor", Colors.Black);
+            _tabOff = offHex != null ? Color.FromArgb(offHex) : ThemeManager.GetColor("SecondaryTextColor", Colors.Gray);
             bar.Content = grid;
             Add(bar);
             return bar;
@@ -1089,7 +1277,7 @@ namespace Raphael.Driver.Controls.Menu
         {
             // The design's fan: Messages, Contact, Change route, Sign out and All options. Angel puts
             // Call me in Contact's place: drivers use it far more (Contact stays in All options).
-            var second = _style == MenuStyle.AngelWings ? CallMe : Contact;
+            var second = _style is MenuStyle.AngelWings or MenuStyle.AngelFan ? CallMe : Contact;
             foreach (var it in new[] { Messages, second, ChangeRoute, SignOut, AllOptions })
             {
                 var circle = new Border
@@ -1295,13 +1483,14 @@ namespace Raphael.Driver.Controls.Menu
         private double? ItemX(int i)
         {
             if (i < 0) return null;
-            var col = (Width - 12 - 84) / 4;
+            var m = _barInset;
+            var col = (Width - 2 * m - 84) / 4;
             return i switch
             {
-                0 => 6 + col / 2,
-                1 => 6 + col * 1.5,
-                2 => 6 + col * 2 + 84 + col / 2,
-                _ => 6 + col * 3 + 84 + col / 2,
+                0 => m + col / 2,
+                1 => m + col * 1.5,
+                2 => m + col * 2 + 84 + col / 2,
+                _ => m + col * 3 + 84 + col / 2,
             };
         }
 
@@ -1376,6 +1565,7 @@ namespace Raphael.Driver.Controls.Menu
             ShowVeil();
             if (_center != null) _center.ZIndex = 23;
             _onOpen?.Invoke();
+            if (_style == MenuStyle.AngelFan) { SpreadFan(); return; }
             for (var i = 0; i < _fan.Count; i++)
             {
                 var v = _fan[i];
@@ -1397,6 +1587,9 @@ namespace Raphael.Driver.Controls.Menu
             _onClose?.Invoke();
             foreach (var v in _fan)
             {
+                v.AbortAnimation("fan");
+                v.TranslationX = v.TranslationY = 0;
+                v.Scale = 1;
                 v.Opacity = 0;
                 v.IsVisible = false;
             }
@@ -1415,8 +1608,23 @@ namespace Raphael.Driver.Controls.Menu
             }
             if (!_panelOpen) return;
             // Built the first time it opens: every page pays for its menu, not for this.
-            if (_panel == null) BuildPanel();
+            if (_panel == null) { if (_style == MenuStyle.Christmas) BuildNativity(); else BuildPanel(); }
             _panel.IsVisible = true;
+            _onPanelShown?.Invoke();
+            if (_style == MenuStyle.Christmas)
+            {
+                // «.nat»: rises 30 px and grows from 94% with a little spring; 0.97 opaque.
+                var p = _panel;
+                p.AbortAnimation("nat");
+                new Animation(u =>
+                {
+                    var e = PanelSpring.Ease(u);
+                    p.TranslationY = 30 * (1 - e);
+                    p.Scale = .94 + .06 * e;
+                    p.Opacity = .97 * Math.Min(1, u * 450 / 300);
+                }, 0, 1).Commit(p, "nat", 16, 450, Easing.Linear);
+                return;
+            }
             _panel.TranslationY = 0;
             _panel.Opacity = 1;
         }
@@ -1427,6 +1635,7 @@ namespace Raphael.Driver.Controls.Menu
             _panelOpen = false;
             if (_panel != null)
             {
+                _panel.AbortAnimation("nat");
                 _panel.Opacity = 0;
                 _panel.IsVisible = false;
             }
@@ -1467,6 +1676,113 @@ namespace Raphael.Driver.Controls.Menu
             new Animation(step, 0, 1).Commit(owner, name, 16, ms, Easing.CubicOut);
 
         private static void Bob(View v) => Loop(v, 2400, t => v.TranslationY = -3 * Math.Sin(Math.PI * t));
+
+        // The design's curves (CSS cubic-bezier), so the springs overshoot as they do there.
+        private static readonly Easing Spring = Bezier(.34, 1.5, .5, 1);
+        private static readonly Easing FanSpring = Bezier(.34, 1.45, .5, 1);
+        private static readonly Easing PanelSpring = Bezier(.34, 1.3, .5, 1);
+        private static readonly Easing EaseOut = Bezier(0, 0, .58, 1);
+
+        private static Easing Bezier(double x1, double y1, double x2, double y2)
+        {
+            static double B(double t, double a, double b) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
+            static double D(double t, double a, double b) => 3 * a * (1 - t) * (1 - t) + 6 * (b - a) * (1 - t) * t + 3 * (1 - b) * t * t;
+            return new Easing(p =>
+            {
+                if (p <= 0) return 0;
+                if (p >= 1) return 1;
+                var t = p;
+                for (var i = 0; i < 8; i++)
+                {
+                    var d = D(t, x1, x2);
+                    if (Math.Abs(d) < 1e-6) break;
+                    t = Math.Clamp(t - (B(t, x1, x2) - p) / d, 0, 1);
+                }
+                return B(t, y1, y2);
+            });
+        }
+
+        /// <summary>Moves a marker from item <paramref name="a"/> to its place at item <paramref name="b"/>.</summary>
+        private void SlideIn(View m, int a, int b, uint ms, Easing easing)
+        {
+            var xa = ItemX(a); var xb = ItemX(b);
+            if (xa == null || xb == null) return;
+            m.AbortAnimation("slide");
+            var from = xa.Value - xb.Value;
+            m.TranslationX = from;
+            new Animation(v => m.TranslationX = v, from, 0).Commit(m, "slide", 16, ms, easing);
+        }
+
+        /// <summary>The icon of item <paramref name="i"/> bounces: 72% at 30%, 118% and 2 px up at 65%
+        /// («.bnc svg», 0.5 s, the spring on every step).</summary>
+        private void Bump(int i)
+        {
+            if (_barGlyph[i] is not { } g) return;
+            g.AbortAnimation("bump");
+            new Animation(u =>
+            {
+                double s, y;
+                if (u < .3) { var k = Spring.Ease(u / .3); s = 1 - .28 * k; y = 0; }
+                else if (u < .65) { var k = Spring.Ease((u - .3) / .35); s = .72 + .46 * k; y = -2 * k; }
+                else { var k = Spring.Ease((u - .65) / .35); s = 1.18 - .18 * k; y = -2 + 2 * k; }
+                g.Scale = s;
+                g.TranslationY = y;
+            }, 0, 1).Commit(g, "bump", 16, 500, Easing.Linear, (_, _) => { g.Scale = 1; g.TranslationY = 0; });
+        }
+
+        /// <summary>The colours change in 0.3 s, as in the design («transition: color .3s»).</summary>
+        private void FadeTabs(int a, int b)
+        {
+            void Fade(Label? l, Color from, Color to)
+            {
+                if (l == null) return;
+                l.AbortAnimation("tint");
+                new Animation(u => l.TextColor = Color.FromRgba(
+                    from.Red + (to.Red - from.Red) * u, from.Green + (to.Green - from.Green) * u,
+                    from.Blue + (to.Blue - from.Blue) * u, from.Alpha + (to.Alpha - from.Alpha) * u), 0, 1)
+                    .Commit(l, "tint", 16, 300, Easing.CubicInOut);
+            }
+            var glyphOn = _glyphOn ?? _tabOn;
+            Fade(_barGlyph[b], _tabOff, glyphOn); Fade(_barText[b], _tabOff, _tabOn);
+            Fade(_barGlyph[a], glyphOn, _tabOff); Fade(_barText[a], _tabOn, _tabOff);
+        }
+
+        /// <summary>The fan of the Angel Fan: each button flies from the logo to its place on the
+        /// arc, from 30% with a spring, 45 ms after the one before («.fan .fi», 0.45 s).</summary>
+        private void SpreadFan()
+        {
+            for (var i = 0; i < _fan.Count; i++)
+            {
+                var v = _fan[i];
+                var dx = Cx - (v.Margin.Left + 42);
+                var dy = Cy - (v.Margin.Top + 25);
+                v.AbortAnimation("fan");
+                v.TranslationX = dx; v.TranslationY = dy; v.Scale = .3; v.Opacity = 0;
+                v.IsVisible = true;
+                var delay = 45.0 * i;
+                var total = 450 + delay;
+                new Animation(u =>
+                {
+                    var ms = u * total - delay;
+                    var e = FanSpring.Ease(Math.Clamp(ms / 450, 0, 1));
+                    v.TranslationX = dx * (1 - e);
+                    v.TranslationY = dy * (1 - e);
+                    v.Scale = .3 + .7 * e;
+                    v.Opacity = Math.Clamp(ms / 250, 0, 1);
+                }, 0, 1).Commit(v, "fan", 16, (uint)total, Easing.Linear);
+            }
+        }
+
+        /// <summary>One clock for every drawable, so the snow goes on where it was after a page change.</summary>
+        private static readonly System.Diagnostics.Stopwatch s_clock = System.Diagnostics.Stopwatch.StartNew();
+
+        /// <summary>Drives a drawable from one clock while its view is on screen (and <paramref name="keep"/>).</summary>
+        private static void Clock(GraphicsView v, TimedDrawable d, Func<bool>? keep = null)
+        {
+            new Animation(_ => { d.Time = s_clock.Elapsed.TotalSeconds; v.Invalidate(); }, 0, 1)
+                .Commit(v, "loop", 16, 1000, Easing.Linear, repeat: () => v.IsLoaded && (keep?.Invoke() ?? true));
+        }
+
 
         // ---------------- helpers ----------------
 

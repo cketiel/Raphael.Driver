@@ -303,3 +303,74 @@ namespace Raphael.Driver.Controls.Menu
         }
     }
 }
+
+namespace Raphael.Driver.Controls.Menu
+{
+    /// <summary>
+    /// The Angel's fan (K without the wings, 2026-12-10): a pleated half circle that opens from the
+    /// logo behind the buttons, translucent so the page shows through. The pleats are the design's
+    /// feathers («repeating-conic-gradient … 7deg»), folded into a hand fan.
+    /// </summary>
+    internal sealed class FanDrawable : IDrawable
+    {
+        public PointF Center { get; set; }
+        public float Radius { get; set; } = 170;
+        /// <summary>0 folded, 1 open; past 1 while the spring overshoots.</summary>
+        public float Open { get; set; }
+
+        private const float Half = 84, Pleat = 7;
+
+        public void Draw(ICanvas canvas, RectF r)
+        {
+            if (Open <= .01f) return;
+            var open = Math.Max(0, Open);
+            var half = Half * open;
+            var radius = Radius * (.4f + .6f * Math.Min(open, 1.1f));
+            var card = ThemeManager.GetColor("CardBackgroundColor", Colors.White);
+            var tint = ThemeManager.GetColor("TintColor", Color.FromArgb("#D6EAF2"));
+            var alpha = .86f * Math.Min(1, open);
+
+            canvas.SetShadow(new SizeF(0, 4), 14, Colors.Black.WithAlpha(.28f * Math.Min(1, open)));
+            canvas.FillColor = card.WithAlpha(alpha);
+            canvas.FillPath(Wedge(-half, half, radius));
+            canvas.SetShadow(SizeF.Zero, 0, Colors.Transparent);
+
+            // The pleats: every other 7° a fold in the tint.
+            var i = 0;
+            for (var a = -half; a < half - .1f; a += Pleat, i++)
+            {
+                if (i % 2 == 0) continue;
+                canvas.FillColor = tint.WithAlpha(alpha * .55f);
+                canvas.FillPath(Wedge(a, Math.Min(a + Pleat, half), radius));
+            }
+
+            // A gold rim, like the halo.
+            canvas.StrokeColor = Color.FromArgb(ThemeManager.Effective == SkinTheme.Infrared ? "#F5B94A" : "#E9A23B").WithAlpha(.75f * Math.Min(1, open));
+            canvas.StrokeSize = 2;
+            canvas.DrawPath(Arc(-half, half, radius - 1));
+        }
+
+        private PointF At(float deg, float radius)
+        {
+            var a = deg * MathF.PI / 180;
+            return new PointF(Center.X + MathF.Sin(a) * radius, Center.Y - MathF.Cos(a) * radius);
+        }
+
+        private PathF Wedge(float from, float to, float radius)
+        {
+            var p = Arc(from, to, radius);
+            p.LineTo(Center);
+            p.Close();
+            return p;
+        }
+
+        private PathF Arc(float from, float to, float radius)
+        {
+            var p = new PathF();
+            p.MoveTo(At(from, radius));
+            for (var a = from + 2; a < to; a += 2) p.LineTo(At(a, radius));
+            p.LineTo(At(to, radius));
+            return p;
+        }
+    }
+}

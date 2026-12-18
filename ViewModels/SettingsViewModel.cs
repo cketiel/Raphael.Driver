@@ -30,6 +30,14 @@ namespace Raphael.Driver.ViewModels
             Username = Preferences.Get("Username", string.Empty);
             if (_nameOfUser != Username) _knownName = _vehicleName = null;
             ShowProfile();
+            _followsPhone = ThemeManager.Selected == SkinTheme.System;
+            // A dot picked in the theme switcher turns following the phone off; keep the switch true.
+            ThemeManager.ThemeChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+            {
+                _syncing = true;
+                FollowsPhone = ThemeManager.Selected == SkinTheme.System;
+                _syncing = false;
+            });
         }
 
         // ---- The header ------------------------------------------------------------------
@@ -145,9 +153,16 @@ namespace Raphael.Driver.ViewModels
                 option.IsSelected = option.Style == style;
         }
 
-        /// <summary>Drops the driver's theme choice and goes back to the phone's light/dark setting.</summary>
-        [RelayCommand]
-        private void FollowPhoneTheme() => ThemeManager.Select(SkinTheme.System);
+        /// <summary>On: the app follows the phone's light/dark setting, and changes with it. Off:
+        /// it keeps the theme on screen now until the driver picks another.</summary>
+        [ObservableProperty] private bool _followsPhone;
+        private bool _syncing;
+
+        partial void OnFollowsPhoneChanged(bool value)
+        {
+            if (_syncing) return;
+            ThemeManager.Select(value ? SkinTheme.System : ThemeManager.Effective);
+        }
 
         [RelayCommand]
         private async Task LoadMapAppsAsync()

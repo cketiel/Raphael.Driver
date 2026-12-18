@@ -6,6 +6,15 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 ## [Unreleased]
 
 ### Added
+- RE-116: **Angel** menu (the angel with a hand fan instead of the wings): the gold halo flies to the page
+  in use with a spring, stretches and keeps floating; the icon bounces and the colours cross-fade; the logo
+  opens a translucent pleated fan with the shortcuts. The wings menu stays in the code, no longer listed.
+- RE-116: **Christmas** menu: night-blue floating bar with snow on top and twinkling lights on their wire,
+  snow falling over the four main pages, a gold star on the page in use, the logo with its halo, and All
+  options as the night sky over Bethlehem. Offered only from 1 December to 6 January; it never turns on by
+  itself, and when the season ends a driver who had it goes back to the style used before.
+- Settings › Display: real previews for both menus, and **Follow phone** is now a switch that shows whether
+  the app follows the phone's light/dark setting.
 - RE-115: **My pay**. Settings › Work shows the pay rate in force (per hour or per mile, since when) and
   today's amount; a tap opens MY PAY: Today (default), Yesterday, This week or any dates, one card per day
   with the amount and only the figures it is made of (paid time and its breakdown, or miles with patients).
@@ -40,6 +49,8 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 - iOS adopts the UIKit scene life cycle required by Xcode 27; minimum iOS raised to 15.0 (RE-079).
 
 ### Fixed
+- RE-116: after changing the menu style, a page kept from before no longer shows the old menu for a moment.
+- RE-116: the animated splash draws the angel's gold halo, as the official logo does.
 - RE-115: the Dashboard maintenance warning stayed hidden for the whole session when its first request failed;
   it is asked again until an answer arrives.
 - RE-115: signing out now clears the pay, documents and vehicle kept in memory, so the next driver on a shared
