@@ -22,6 +22,12 @@ namespace Raphael.Driver.ViewModels
             "RIGHT" => "The passenger side, from the front wheel to the rear one.",
             "LEFT" => "The driver side, from the front wheel to the rear one.",
             "INTERIOR" => "From the rear doors, showing the seats and the wheelchair space.",
+            // RE-119: the official guide.
+            "FRONT_DRIVER" => "From the front corner on the driver side: the whole front and the driver side in one photo.",
+            "REAR_PASSENGER" => "From the rear corner on the passenger side: the whole rear and the passenger side in one photo.",
+            "DASHBOARD" => "Engine on. The odometer and any warning light must be readable.",
+            "CABIN" => "From the front of the cabin, looking to the rear seats.",
+            "SAFETY_KIT" => "All in one photo: reflective triangle, first aid kit, flashlight, seat belt cutter and window breaker, ABC fire extinguisher and BBP kit.",
             _ => "A clear photo of the whole page, or the PDF you received."
         };
 
@@ -63,6 +69,20 @@ namespace Raphael.Driver.ViewModels
 
         [ObservableProperty] private DateTime _expiresOn = DateTime.Today;
         [ObservableProperty] private bool _hasPickedDate;
+
+        /// <summary>RE-119: REQUIRED, OPTIONAL (a certificate may have no date) or NONE (never expires).</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(AsksDate), nameof(CanSkipDate), nameof(DateHint))]
+        private string _expiryMode = "REQUIRED";
+
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(DateEnabled))] private bool _noExpiry;
+
+        public bool AsksDate => ExpiryMode != "NONE";
+        public bool CanSkipDate => ExpiryMode == "OPTIONAL";
+        public bool DateEnabled => !NoExpiry;
+        public string DateHint => CanSkipDate
+            ? "The last day it is valid, as printed on the document. If it has none, tick the box."
+            : "The last day it is valid, as printed on the document. Required.";
         [ObservableProperty] private bool _isBusy;
         [ObservableProperty] private string? _error;
 
@@ -96,6 +116,8 @@ namespace Raphael.Driver.ViewModels
             // Today until the driver picks one: a date chosen by nobody is never sent.
             ExpiresOn = DateTime.Today;
             HasPickedDate = false;
+            ExpiryMode = row.Item.Type.ExpiryMode;
+            NoExpiry = false;
             Error = null;
             MarkCurrent();
         }
@@ -178,7 +200,8 @@ namespace Raphael.Driver.ViewModels
                     : "Add the photo or the PDF of the document.";
                 return;
             }
-            if (!HasPickedDate)
+            var noExpiry = !AsksDate || (CanSkipDate && NoExpiry);
+            if (!noExpiry && !HasPickedDate)
             {
                 Error = "Choose the expiration date printed on the document.";
                 return;
@@ -196,7 +219,8 @@ namespace Raphael.Driver.ViewModels
                     Subject = _row.Owner.Subject,
                     SubjectId = _row.Owner.SubjectId,
                     // A date with no time: midnight, unspecified, as the server reads it.
-                    ExpiresOn = DateTime.SpecifyKind(ExpiresOn.Date, DateTimeKind.Unspecified)
+                    ExpiresOn = DateTime.SpecifyKind(ExpiresOn.Date, DateTimeKind.Unspecified),
+                    NoExpiry = noExpiry
                 }, Slots.Select(s => (s.Slot, s.Content!, s.ContentType)).ToList(), progress);
 
                 if (!result.Ok)

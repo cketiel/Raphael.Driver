@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The record starts at version `1.1.0`; earlier history is not reconstructed.
@@ -6,6 +6,11 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 ## [Unreleased]
 
 ### Added
+- RE-119: My documents follows the official vehicle photo guide: five guided steps (front – driver side, rear –
+  passenger side, dashboard with the engine on, passenger cabin, safety and emergency equipment), each with its
+  outline and what to frame. New documents: Social Security card and Direct deposit form (no expiration date) and the
+  HIPAA certificate ("This document has no expiration date" when it has none). Raphael's annual vehicle inspection
+  shows on the Vehicle tab and can be opened, not uploaded. Needs the backend with RE-119.
 - RE-116: **Angel** menu (the angel with a hand fan instead of the wings): the gold halo flies to the page
   in use with a spring, stretches and keeps floating; the icon bounces and the colours cross-fade; the logo
   opens a translucent pleated fan with the shortcuts. The wings menu stays in the code, no longer listed.

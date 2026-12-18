@@ -15,6 +15,8 @@ namespace Raphael.Driver.DTOs
         public List<string> Slots { get; set; } = new();
         public bool IsRequired { get; set; }
         public int SortOrder { get; set; }
+        /// <summary>RE-119: REQUIRED, OPTIONAL or NONE.</summary>
+        public string ExpiryMode { get; set; } = "REQUIRED";
     }
 
     public class ComplianceDocumentDto
@@ -27,6 +29,8 @@ namespace Raphael.Driver.DTOs
         public int SubjectId { get; set; }
         public string? SubjectName { get; set; }
         public DateTime ExpiresOn { get; set; }
+        /// <summary>RE-119: it never expires; ExpiresOn is then 2099-12-31.</summary>
+        public bool NoExpiry { get; set; }
         public string Status { get; set; } = string.Empty;
         public int DaysToExpiry { get; set; }
         public DateTime UploadedAtUtc { get; set; }
@@ -50,6 +54,8 @@ namespace Raphael.Driver.DTOs
         public ComplianceDocumentTypeDto Type { get; set; } = new();
         public ComplianceDocumentDto? Current { get; set; }
         public ComplianceDocumentDto? Latest { get; set; }
+        /// <summary>RE-119: this one may be uploaded from the app (not Raphael's annual inspection).</summary>
+        public bool CanUpload { get; set; }
     }
 
     public class ComplianceSubjectDto
@@ -75,5 +81,7 @@ namespace Raphael.Driver.DTOs
         public string Subject { get; set; } = string.Empty;
         public int SubjectId { get; set; }
         public DateTime ExpiresOn { get; set; }
+        /// <summary>RE-119: it has no expiry.</summary>
+        public bool NoExpiry { get; set; }
     }
 }

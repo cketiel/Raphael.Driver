@@ -63,7 +63,7 @@ namespace Raphael.Driver.Services
         {
             try
             {
-                var response = await _http.GetAsync("api/compliance/me");
+                var response = await _http.GetAsync("api/compliance/me?format=2");   // RE-119: the official photos and the documents with no expiry
                 if (!response.IsSuccessStatusCode) return new(null, await ErrorOfAsync(response));
                 return new(await response.Content.ReadFromJsonAsync<MyComplianceDto>(Json), null);
             }

@@ -42,7 +42,8 @@ namespace Raphael.Driver.ViewModels
         public bool HasNote => !string.IsNullOrEmpty(Note);
 
         public string ActionText => Item.Current is not null ? "Renew" : Item.Latest?.Status == "PENDING" ? "Replace" : "Upload";
-        public bool CanUpload => Owner.CanUpload;
+        /// <summary>RE-119: also per document; Raphael's annual inspection is only looked at here.</summary>
+        public bool CanUpload => Owner.CanUpload && Item.CanUpload;
 
         /// <summary>The document whose file the driver can look at: the approved one, else the latest.</summary>
         public ComplianceDocumentDto? Viewable => Item.Current ?? Item.Latest;
@@ -82,6 +83,9 @@ namespace Raphael.Driver.ViewModels
             "BACKGROUND_CHECK" => "",   // magnifier
             "DRUG_TEST" => "",          // flask
             "DOT_MEDICAL" => "",        // user doctor
+            "SOCIAL_SECURITY" => "",      // id card
+            "DIRECT_DEPOSIT" => "",       // bank
+            "ANNUAL_INSPECTION" => "",    // clipboard check
             _ => ""                     // graduation cap: the courses
         };
     }
@@ -222,6 +226,11 @@ namespace Raphael.Driver.ViewModels
             "RIGHT" => "Right side",
             "LEFT" => "Left side",
             "INTERIOR" => "Inside",
+            "FRONT_DRIVER" => "Front – driver side",
+            "REAR_PASSENGER" => "Rear – passenger side",
+            "DASHBOARD" => "Dashboard",
+            "CABIN" => "Passenger cabin",
+            "SAFETY_KIT" => "Safety equipment",
             _ => "Page"
         };
 
@@ -268,6 +277,20 @@ namespace Raphael.Driver.ViewModels
             var current = item.Current;
             var latest = item.Latest;
 
+            if (current is not null && current.NoExpiry)
+                return new ComplianceRow
+                {
+                    Item = item, Owner = owner, State = latest?.Status == "REJECTED" ? "rejected" : "valid", StateText = "Valid",
+                    Detail = "Does not expire",
+                    Note = latest?.Status switch
+                    {
+                        "PENDING" => "Renewal sent, waiting for approval.",
+                        "REJECTED" => $"Renewal rejected: {latest.RejectionReason}",
+                        _ => null
+                    },
+                    ExpiryText = "No expiry", ExpiryCaption = "EXPIRES"
+                };
+
             if (current is not null)
             {
                 var days = current.DaysToExpiry;
@@ -295,7 +318,7 @@ namespace Raphael.Driver.ViewModels
                     Item = item, Owner = owner, State = "pending", StateText = "In review",
                     Detail = $"Sent {latest.UploadedAtUtc.ToLocalTime():MMM d}",
                     Note = "Not valid until an admin approves it.",
-                    ExpiryText = $"{latest.ExpiresOn:MMM d, yyyy}"
+                    ExpiryText = latest.NoExpiry ? "No expiry" : $"{latest.ExpiresOn:MMM d, yyyy}"
                 };
 
             if (latest?.Status == "REJECTED")
