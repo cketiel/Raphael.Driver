@@ -14,8 +14,8 @@
 		<!-- Propiedades Generales -->
 		<ApplicationTitle>Raphael.Driver</ApplicationTitle>
 		<ApplicationId>com.raphael.driver</ApplicationId>
-		<ApplicationDisplayVersion>2.1.1</ApplicationDisplayVersion>
-		<ApplicationVersion>23</ApplicationVersion>
+		<ApplicationDisplayVersion>2.2.6</ApplicationDisplayVersion>
+		<ApplicationVersion>24</ApplicationVersion>
 		<AssemblyVersion>1.2.0</AssemblyVersion>
 		<FileVersion>1.2.0</FileVersion>
 
@@ -109,8 +109,8 @@
 		     ApplicationVersion is the Android versionCode: Google Play refuses an upload whose
 		     versionCode is not strictly greater than the last one, so it only ever goes up,
 		     never back, and never repeats — even for a build that is thrown away. -->
-		<ApplicationDisplayVersion>2.1.1</ApplicationDisplayVersion>
-		<ApplicationVersion>23</ApplicationVersion>
+		<ApplicationDisplayVersion>2.2.6</ApplicationDisplayVersion>
+		<ApplicationVersion>24</ApplicationVersion>
 
 		<!-- Aquí irán las propiedades de firma que el asistente de publicación añade automáticamente -->
 		<!-- Ejemplo: -->
@@ -126,8 +126,8 @@
 	  <ApplicationVersion>9</ApplicationVersion>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|AnyCPU'">
-	  <ApplicationDisplayVersion>2.1.1</ApplicationDisplayVersion>
-	  <ApplicationVersion>23</ApplicationVersion>
+	  <ApplicationDisplayVersion>2.2.6</ApplicationDisplayVersion>
+	  <ApplicationVersion>24</ApplicationVersion>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-maccatalyst|AnyCPU'">
 	  <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
@@ -138,8 +138,8 @@
 	  <ApplicationVersion>1</ApplicationVersion>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-ios|AnyCPU'">
-	  <ApplicationDisplayVersion>2.1.1</ApplicationDisplayVersion>
-	  <ApplicationVersion>23</ApplicationVersion>
+	  <ApplicationDisplayVersion>2.2.6</ApplicationDisplayVersion>
+	  <ApplicationVersion>24</ApplicationVersion>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-maccatalyst|AnyCPU'">
 	  <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>

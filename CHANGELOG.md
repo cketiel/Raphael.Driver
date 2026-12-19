@@ -5,6 +5,8 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 
 ## [Unreleased]
 
+## [2.2.6] - 2026-12-18
+
 ### Added
 - RE-121: before the Pull-out, a day left without Pull-in asks the driver why (one tap). It never asks for that day's
   odometer or inspection and never blocks: the answer goes through the outbox.
