@@ -31,6 +31,21 @@ namespace Raphael.Driver.Services
         public const string ExtraVehicleRouteId = "vehicle_route_id";
         public const string ExtraStop = "stop_tracking";
 
+        /// <summary>RE-121: the route being tracked, kept so a restart by Android resumes it.</summary>
+        private const string TrackedRouteKey = "gps_tracked_route";
+
+        /// <summary>RE-121: the header the server answers with when the route's day is closed.</summary>
+        private const string RouteClosedHeader = "X-Route-Closed";
+
+        /// <summary>RE-121: standing still, a heartbeat every two minutes instead of every thirty seconds.</summary>
+        private static readonly TimeSpan ParkedHeartbeat = TimeSpan.FromMinutes(2);
+        private const double ParkedMeters = 40;
+        private const double ParkedSpeed = 1.0;
+
+        private Location? _lastSent;
+        private DateTime _lastSentUtc;
+        private string? _lastAddress;
+
         public GpsServiceAndroid()
         {
             // On Android, we resolve the client from the MAUI container
@@ -63,6 +78,14 @@ namespace Raphael.Driver.Services
                     StartTracking(vehicleRouteId);
                 }
             }
+            // RE-121: Android restarted the service after killing the app (no intent). It used to come
+            // back empty and track nothing for the rest of the route; now it resumes the route it had.
+            else if (intent == null && !IsTracking)
+            {
+                var kept = Preferences.Default.Get(TrackedRouteKey, 0);
+                if (kept > 0) StartTracking(kept);
+                else { StopSelf(); return StartCommandResult.NotSticky; }
+            }
             return StartCommandResult.Sticky;
         }
 
@@ -71,6 +94,8 @@ namespace Raphael.Driver.Services
             if (IsTracking) return;
 
             _idVehicleRoute = idVehicleRoute;
+            Preferences.Default.Set(TrackedRouteKey, idVehicleRoute);
+            _lastSent = null;
             // Started as well as bound, or it would die with the activity while tracking.
             StartService(new Intent(this, typeof(GpsServiceAndroid)));
             PromoteToForegroundService();
@@ -87,6 +112,7 @@ namespace Raphael.Driver.Services
 
         public void StopTracking()
         {
+            Preferences.Default.Remove(TrackedRouteKey);
             _timer?.Stop();
             _timer?.Dispose();
             _timer = null;
@@ -133,7 +159,15 @@ namespace Raphael.Driver.Services
                 var location = await GetCurrentLocationAsync();
                 if (location == null) return;
 
-                string fullAddress = await GetReadableAddressAsync(location.Latitude, location.Longitude);
+                // RE-121: standing still, only a heartbeat every two minutes, with the address it already
+                // has. The server shows it as "parked", never as "no signal" (that starts after five minutes).
+                var parked = _lastSent is not null && (location.Speed ?? 0) < ParkedSpeed
+                             && Location.CalculateDistance(_lastSent, location, DistanceUnits.Kilometers) * 1000 < ParkedMeters;
+                if (parked && DateTime.UtcNow - _lastSentUtc < ParkedHeartbeat) return;
+
+                string fullAddress = parked && _lastAddress is not null
+                    ? _lastAddress
+                    : await GetReadableAddressAsync(location.Latitude, location.Longitude);
 
                 var gpsData = new GpsDataDto
                 {
@@ -160,7 +194,18 @@ namespace Raphael.Driver.Services
                 }
                 else if (response.IsSuccessStatusCode)
                 {
+                    if (!parked) _lastSent = location;
+                    _lastSentUtc = DateTime.UtcNow;
+                    _lastAddress = fullAddress;
                     _ = Raphael.Driver.Services.Offline.GpsBuffer.FlushAsync(_httpClient);
+
+                    // RE-121: the server says the route's day is closed (a forgotten Pull-in the system
+                    // closed): stop following the driver. Not while a Pull-out still waits in the outbox.
+                    if (response.Headers.Contains(RouteClosedHeader) && !HasPendingWrites())
+                    {
+                        Debug.WriteLine("GPS: the route's day is closed; tracking stops.");
+                        MainThread.BeginInvokeOnMainThread(StopTracking);
+                    }
                 }
                 else
                 {
@@ -174,6 +219,19 @@ namespace Raphael.Driver.Services
         }
 
         
+        private static bool HasPendingWrites()
+        {
+            try
+            {
+                var outbox = IPlatformApplication.Current?.Services.GetService<Raphael.Driver.Services.Offline.Outbox>();
+                return outbox?.PendingCount > 0;
+            }
+            catch (Exception)
+            {
+                return true; // in doubt, keep tracking
+            }
+        }
+
         public async Task<Location> GetCurrentLocationAsync()
         {
             try

@@ -10,6 +10,12 @@ namespace Raphael.Driver.Services
 
         /// <summary>A day's stops not performed yet, as the server has them now; null when it did not answer (RE-092).</summary>
         Task<List<ScheduleDto>?> GetOpenNowAsync(string runLogin, DateTime date);
+
+        /// <summary>RE-121: an earlier day left without Pull-in and not yet explained; null when none or offline.</summary>
+        Task<OpenDayDto?> GetOpenDayAsync(string runLogin);
+
+        /// <summary>RE-121: why that day was left open. Through the outbox: it reaches the server when it can.</summary>
+        Task LateCloseAsync(int pullInScheduleId, string reason);
         Task<bool> UpdateScheduleAsync(ScheduleDto scheduleToUpdate);
         Task<Offline.OutboxResult> SaveScheduleAsync(ScheduleDto schedule);
         Task<bool> PerformScheduleUpdateAsync(ScheduleDto scheduleToUpdate);

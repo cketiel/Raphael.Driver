@@ -41,6 +41,28 @@ namespace Raphael.Driver.Services
             GetDayAsync("api/Schedules/driver/pending", "pending", runLogin, date, pendingOnly: true);
 
         /// <remarks>Never the phone's copy: what is decided with it must not rest on an old one.</remarks>
+        public async Task<OpenDayDto?> GetOpenDayAsync(string runLogin)
+        {
+            // Already explained on this phone, waiting to be sent: not asked twice.
+            if (_outbox.PendingCount > 0 && _outbox.Pending<LateCloseDto>("late-close").Count > 0) return null;
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                var response = await _httpClient.GetAsync($"api/Schedules/driver/open-day?runLogin={HttpUtility.UrlEncode(runLogin)}", cts.Token);
+                // 204 none; 404 an older server: nothing to ask either way.
+                if (response.StatusCode != System.Net.HttpStatusCode.OK) return null;
+                return JsonSerializer.Deserialize<OpenDayDto>(await response.Content.ReadAsStringAsync(), _serializerOptions);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or JsonException)
+            {
+                Debug.WriteLine($"Open day: {ex.Message}");
+                return null;
+            }
+        }
+
+        public Task LateCloseAsync(int pullInScheduleId, string reason) =>
+            _outbox.SendAsync(OutboxRequest.Json("POST", $"api/Schedules/{pullInScheduleId}/late-close", new LateCloseDto { Reason = reason }, "late-close", pullInScheduleId));
+
         public async Task<List<ScheduleDto>?> GetOpenNowAsync(string runLogin, DateTime date)
         {
             try

@@ -83,6 +83,9 @@ namespace Raphael.Driver.ViewModels
         [RelayCommand]
         private async Task CloseYesterday()
         {
+            // RE-121: a server that knows the open day takes the reason and closes it with no odometer;
+            // an older one gets yesterday's Pull-in as before.
+            if (await Helpers.OpenDayPrompt.AskAsync(_scheduleService, RunLogin)) { HasOpenYesterday = false; return; }
             if (_yesterday.FirstOrDefault(e => e.Name == "Pull-in") is not { } pullIn) return;
             _checked = null; // looked at again on the way back
             await Shell.Current.GoToAsync(nameof(PullOutDetailPage), new Dictionary<string, object>
