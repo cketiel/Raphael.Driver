@@ -6,6 +6,10 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 ## [Unreleased]
 
 ### Added
+- RE-121: before the Pull-out, a day left without Pull-in asks the driver why (one tap). It never asks for that day's
+  odometer or inspection and never blocks: the answer goes through the outbox.
+- RE-121: standing still, the GPS reports every 2 minutes instead of every 30 seconds and does not look the address up
+  again.
 - RE-119: My documents follows the official vehicle photo guide: five guided steps (front – driver side, rear –
   passenger side, dashboard with the engine on, passenger cabin, safety and emergency equipment), each with its
   outline and what to frame. New documents: Social Security card and Direct deposit form (no expiration date) and the
@@ -54,6 +58,8 @@ The record starts at version `1.1.0`; earlier history is not reconstructed.
 - iOS adopts the UIKit scene life cycle required by Xcode 27; minimum iOS raised to 15.0 (RE-079).
 
 ### Fixed
+- RE-121: after Android killed the app, the GPS service came back with no route and tracked nothing; it now resumes
+  the route it was tracking. It stops when the server says the route's day is closed.
 - RE-116: after changing the menu style, a page kept from before no longer shows the old menu for a moment.
 - RE-116: the animated splash draws the angel's gold halo, as the official logo does.
 - RE-115: the Dashboard maintenance warning stayed hidden for the whole session when its first request failed;

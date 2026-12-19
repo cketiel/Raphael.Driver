@@ -112,6 +112,9 @@ namespace Raphael.Driver.ViewModels
             }
         }
 
+        /// <summary>RE-121: the open day is asked once per page.</summary>
+        private bool _askedOpenDay;
+
         /// <summary>RE-092: this Pull-in is yesterday's and today's route is under way.</summary>
         [ObservableProperty]
         private bool _keepTracking;
@@ -722,6 +725,13 @@ namespace Raphael.Driver.ViewModels
                 IsInspected = _inspections.IsDoneOnPhone(value.Id);
                 _ = RefreshStates();
                 _ = LoadRequirementAsync(value);
+
+                // RE-121: before today's Pull-out, an earlier day left open is explained first.
+                if (value.Name == "Pull-out" && !value.Performed && !_askedOpenDay)
+                {
+                    _askedOpenDay = true;
+                    _ = Helpers.OpenDayPrompt.AskAsync(_scheduleService, Services.ActiveRun.RunLogin);
+                }
             }
             else
             {               
